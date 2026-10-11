@@ -72,3 +72,7 @@ the environment or an explicitly selected `.env`; never print their values.
 
 Read `docs/asset-conventions.md` first: where files go, how takes are registered in the GDD ledger, which
 tier allows what, and the Godot-side checks. Read the matching guide in `design/style/` before judging any result.
+
+Run the helper with `uv run .claude/skills/fal-ai-generation/scripts/fal_job.py <command>` from the repo root, so
+it finds the repo's `.env`. It declares its own dependencies; nothing needs installing first. `--out` is the task
+directory for both `submit` (writes `job.json`) and `upload` (writes `upload.json`).
