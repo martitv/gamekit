@@ -1,0 +1,8 @@
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.glb binary
+# append-only ledgers: both sides' lines survive a merge, last line per key wins
+design/media.jsonl merge=union
+design/refs/*.jsonl merge=union
+design/devlog/*.jsonl merge=union

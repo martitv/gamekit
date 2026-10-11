@@ -1,0 +1,11 @@
+.env
+.gk/
+.claude/settings.local.json
+.claude/worktrees/
+design/media/*
+!design/media/.gitkeep
+design/.site/
+build/
+.DS_Store
+Thumbs.db
+__pycache__/
