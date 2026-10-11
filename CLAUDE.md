@@ -24,7 +24,7 @@ A Godot 4.7 3D game built by several people, each with their own Claude Code ses
 
 ## Checks
 
-`gk check` (types), `gk test` (GUT), `gk import` after adding a `class_name`, scene, resource or asset. Judge Godot runs by what `gk` prints, not by exit codes. Details in the `godot` skill.
+`gk check` (types), `gk test` (GUT), `gk import` after adding a `class_name`, scene, resource or asset. Judge Godot runs by what `gk` prints, not by exit codes. Details in the `godot` skill. The live editor and running game are reachable only if the person has the optional MCP plugin (`godot-editor` skill).
 
 ## Flow
 

@@ -6,18 +6,23 @@ It gives you a design document you can see and hear, a way to get from "I'll kno
 
 ## Start a game
 
-1. On GitHub: **Use this template**, then clone your new repo.
-2. Install: [Godot 4.7](https://godotengine.org/download), [uv](https://docs.astral.sh/uv/), [GitHub CLI](https://cli.github.com/) (`gh auth login`), [Claude Code](https://claude.com/claude-code). Optional: Blender, ffmpeg, rclone.
-3. In the repo:
-   ```
-   uv run tools/gk.py setup
-   ```
-   It creates `.env`; put the path to your Godot executable in `GODOT=` and add any API keys you have. Run `uv run tools/gk.py doctor` until required items are ok.
-4. Open Claude Code in the repo and run `/kickoff`.
+1. Install once: [Godot 4.7](https://godotengine.org/download), [uv](https://docs.astral.sh/uv/), [GitHub CLI](https://cli.github.com/) (`gh auth login`), [Claude Code](https://claude.com/claude-code). Optional: Blender, ffmpeg, rclone.
+2. Install the starter skill once: copy `bootstrap/gamekit/` from this repo to `~/.claude/skills/gamekit/`.
+3. Make an empty folder for the game, open Claude Code in it and run `/gamekit`.
+
+That pulls the template into the folder and runs kickoff, which names the game, creates the private GitHub repo, sets up your machine, creates the labels, invites your friends and then starts on the design with you.
+
+Already inside a copy of the template (for example from GitHub's **Use this template**)? Run `/kickoff` directly.
 
 ## Join a game
 
-Clone, do steps 2 and 3, set `MEDIA_REMOTE` in `.env` to what your team agreed on, then:
+Install the tools from step 1, clone the game's repo, then in it:
+
+```
+uv run tools/gk.py setup
+```
+
+Put the path to your Godot executable in `.env` as `GODOT=` if setup did not find it, add any API keys you have, and set `MEDIA_REMOTE` to what your team agreed on. Then:
 
 ```
 uv run tools/gk.py media pull
@@ -48,6 +53,10 @@ and ask Claude for `/board`.
 - **`game/`**: Godot project with GUT, a demo scaffold (fly camera, variants, sliders that save) and an example.
 - **`tools/gk.py`**: one cross-platform command for Godot runs, tests, type checks, captures, media sync, worktrees, labels and headless Blender.
 - **`.claude/skills/`**: the workflows. Design and engineering (grilling, wayfinder, to-spec, to-tickets, implement, tdd, review, diagnosing-bugs, improve-codebase-architecture, handoff), collaboration (board, task, claim, done), GDD (kickoff, gdd, reference, style-guide, devlog), judging (demo, prototype, review-gate, gameplay-visual-review) and asset pipelines (routing, image references, character sheets, fal.ai, Higgsfield, Tripo, materials, motion references, Blender animation, animation integration, VFX, audio, UI, levels, video inspection).
+
+## Godot editor MCP (optional)
+
+If you own the [GDAI MCP](https://gdaimcp.com) plugin, `uv run tools/gk.py gdai install <zip>` sets it up for you only: the plugin, its config and `.mcp.json` stay out of git, so teammates without it are unaffected. Open the editor with `uv run tools/gk.py editor`. It lets Claude play the game, press inputs and inspect the live scene. Nothing in the kit requires it.
 
 ## GDD media
 

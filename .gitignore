@@ -9,3 +9,6 @@ build/
 .DS_Store
 Thumbs.db
 __pycache__/
+game/addons/gdai-mcp-plugin-godot/
+game/override.cfg
+.mcp.json

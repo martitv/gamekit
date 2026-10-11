@@ -12,4 +12,5 @@ Things the kit assumes but nobody has proven yet. Each spike pushes one small re
 | S6 | Capture harness on both OSes | done on Windows (stills, sheet, clip, audio); macOS untested |
 | S7 | Audio: fal audio models vs ElevenLabs for SFX and music | open |
 | S8 | Higgsfield CLI: anything fal does not cover that is worth an optional account | open |
+| S10 | `/gamekit` in an empty folder, end to end, on a second machine | open: first real run is the tryout game |
 | S9 | CI on GitHub Actions (Linux headless import, check, GUT) | done: import, check and GUT pass on ubuntu-latest |

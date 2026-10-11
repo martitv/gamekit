@@ -15,6 +15,7 @@ The Godot 4.7 project is in `game/` (`res://` is `game/`). Everything goes throu
 | `gk test [file]` | GUT suite, or one test file |
 | `gk run [scene]` | Open the game or a scene in a live window, for a human. Returns at once |
 | `gk capture <scene> [--seconds 3] [-- args]` | Record a scene: `stills/`, `sheet.png`, `clip.mp4`, `audio.wav` under `.gk/captures/` |
+| `gk editor` | Open the Godot editor on this checkout, for a human |
 | `gk blender inspect -- <file>` | Triangle count, size, materials, rig and clips of a model file |
 
 ## Rules for running Godot
@@ -24,6 +25,7 @@ The Godot 4.7 project is in `game/` (`res://` is `game/`). Everything goes throu
 - A script that fails to parse can stall a headless run until the timeout. If a command hangs, read the log.
 - Headless renders nothing. Captures run windowed; a window will flash up, which is expected.
 - Read the stills with the Read tool. `sheet.png` shows the whole capture in one image.
+- Live interaction with the editor or a running game (pressing inputs, inspecting live nodes) is the optional `godot-editor` skill. Never assume it is available.
 - New trap found: one line in `docs/godot.md`.
 
 ## Code conventions
@@ -39,6 +41,7 @@ The Godot 4.7 project is in `game/` (`res://` is `game/`). Everything goes throu
 
 - Small scenes, composed. One scene per thing a person might edit alone.
 - One ticket edits a given `.tscn` at a time; list scenes under Touches in the ticket. Text merges of scene files are fragile.
+- Open the editor with `gk editor`, and run `gk setup` once per clone: it installs the git filter that keeps per-person editor state out of `project.godot`.
 - `project.godot` changes (autoloads, input map, layers) are announced in the ticket and kept to one small commit.
 - Input actions are bound to letters, digits, F-keys, arrows, space, enter and mouse. No punctuation keys.
 - Runtime assets go in `game/assets/<kind>/`, with source and licence noted in `game/assets/CREDITS.md`. Files over 15 MB are blocked by the pre-commit hook.

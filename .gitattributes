@@ -6,3 +6,4 @@
 design/media.jsonl merge=union
 design/refs/*.jsonl merge=union
 design/devlog/*.jsonl merge=union
+game/project.godot filter=gklocal

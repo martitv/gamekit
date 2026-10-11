@@ -21,6 +21,8 @@ import shutil
 import subprocess
 import sys
 import webbrowser
+import zipfile
+import zlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -113,6 +115,42 @@ def find_blender(env: dict[str, str]) -> str | None:
         "C:/Program Files/Blender Foundation/*/blender.exe"])
 
 
+GDAI = GAME / "addons" / "gdai-mcp-plugin-godot"
+
+
+def project_name() -> str:
+    m = re.search(r'^config/name="(.*)"', (GAME / "project.godot").read_text(encoding="utf-8"), re.M)
+    return m.group(1) if m else "game"
+
+
+def godot_user_dir() -> Path:
+    """Where Godot keeps user:// for this project."""
+    system = platform.system()
+    if system == "Windows":
+        base = Path(os.environ.get("APPDATA", Path.home() / "AppData/Roaming")) / "Godot"
+    elif system == "Darwin":
+        base = Path.home() / "Library/Application Support/Godot"
+    else:
+        base = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share")) / "godot"
+    return base / "app_userdata" / project_name()
+
+
+def gdai_ports() -> tuple[int, int]:
+    """Ports for the optional Godot MCP plugin, derived from the project name so two
+    different games can have their editors open at once. (The plugin default is 3571/3572.)"""
+    base = 3600 + (zlib.crc32(project_name().encode()) % 400) * 2
+    return base, base + 1
+
+
+def godot_env() -> dict[str, str]:
+    env = dict(os.environ)
+    if GDAI.exists():
+        mcp, runtime = gdai_ports()
+        env["GDAI_MCP_SERVER_PORT"] = str(mcp)
+        env["GDAI_RUNTIME_SERVER_PORT"] = str(runtime)
+    return env
+
+
 def need_godot() -> str:
     g = find_godot(load_env())
     if not g:
@@ -131,7 +169,7 @@ def run_godot(args: list[str], name: str, timeout: int = 600, headless: bool = T
     cmd = [godot, "--path", str(GAME)] + (["--headless"] if headless else []) + args
     with open(log, "w", encoding="utf-8", errors="replace") as fh:
         try:
-            subprocess.run(cmd, stdout=fh, stderr=subprocess.STDOUT, timeout=timeout)
+            subprocess.run(cmd, stdout=fh, stderr=subprocess.STDOUT, timeout=timeout, env=godot_env())
         except subprocess.TimeoutExpired:
             fh.write(f"\nERROR: gk timeout after {timeout}s\n")
     text = log.read_text(encoding="utf-8", errors="replace")
@@ -239,6 +277,8 @@ def cmd_doctor(a: argparse.Namespace) -> int:
         "run: uv run tools/gk.py import", required=False)
     hooks = sh(["git", "config", "core.hooksPath"]).stdout.strip()
     add("git hooks", hooks == "tools/githooks", hooks or "run: uv run tools/gk.py setup")
+    add("Godot MCP (gdai)", GDAI.exists(), f"ports {gdai_ports()[0]}/{gdai_ports()[1]}, open the editor with: gk editor"
+        if GDAI.exists() else "optional, own licence each: gk gdai install <zip>", required=False)
     blender = find_blender(env)
     add("Blender", bool(blender), blender or "optional: models/animation pipelines", required=False)
     add("ffmpeg", bool(shutil.which("ffmpeg")), shutil.which("ffmpeg") or "optional: clips and contact sheets",
@@ -266,6 +306,8 @@ def cmd_setup(a: argparse.Namespace) -> int:
         shutil.copy(ROOT / ".env.example", ROOT / ".env")
         print("Created .env from .env.example - fill in GODOT and any keys you have.")
     sh(["git", "config", "core.hooksPath", "tools/githooks"])
+    sh(["git", "config", "filter.gklocal.clean", "uv run --no-project tools/githooks/strip_local.py"])
+    sh(["git", "config", "filter.gklocal.required", "false"])
     print("git hooks -> tools/githooks")
     if find_godot(load_env()):
         cmd_import(a)
@@ -329,7 +371,7 @@ def cmd_run(a: argparse.Namespace) -> int:
     (WORK / "logs").mkdir(parents=True, exist_ok=True)
     log = open(WORK / "logs" / "run.log", "w", encoding="utf-8")
     cmd = [godot, "--path", str(GAME)] + ([res_path(a.scene)] if a.scene else []) + (["--"] + a.args if a.args else [])
-    subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT)
+    subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT, env=godot_env())
     print(f"launched {a.scene or 'main scene'}  log: {WORK / 'logs' / 'run.log'}")
     return 0
 
@@ -568,6 +610,59 @@ def cmd_gdd(a: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_editor(a: argparse.Namespace) -> int:
+    """Open the Godot editor on this checkout, with the MCP plugin's ports set when it is installed."""
+    godot = need_godot()
+    (WORK / "logs").mkdir(parents=True, exist_ok=True)
+    log = open(WORK / "logs" / "editor.log", "w", encoding="utf-8")
+    subprocess.Popen([godot, "--path", str(GAME), "--editor"], stdout=log, stderr=subprocess.STDOUT, env=godot_env())
+    note = f"  MCP port {gdai_ports()[0]}" if GDAI.exists() else ""
+    print(f"editor launched{note}  log: {WORK / 'logs' / 'editor.log'}")
+    return 0
+
+
+def cmd_gdai(a: argparse.Namespace) -> int:
+    """Install the optional, separately licensed GDAI MCP plugin for this person only."""
+    if a.action == "install":
+        src = Path(a.zip)
+        if not src.exists():
+            sys.exit(f"No such file: {src}")
+        with zipfile.ZipFile(src) as z:
+            names = [n for n in z.namelist() if "addons/gdai-mcp-plugin-godot/" in n and not n.endswith("/")]
+            if not names:
+                sys.exit("That zip does not contain addons/gdai-mcp-plugin-godot/.")
+            if GDAI.exists():
+                shutil.rmtree(GDAI)
+            for n in names:
+                rel = n.split("addons/gdai-mcp-plugin-godot/", 1)[1]
+                dest = GDAI / rel
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                dest.write_bytes(z.read(n))
+    if not GDAI.exists():
+        sys.exit("Plugin not installed. Run: gk gdai install <path to gdai-mcp-plugin-godot zip>")
+    (GAME / "override.cfg").write_text(
+        '[editor_plugins]\n\nenabled=PackedStringArray("res://addons/gut/plugin.cfg", '
+        '"res://addons/gdai-mcp-plugin-godot/plugin.cfg")\n', encoding="utf-8")
+    mcp_port, runtime_port = gdai_ports()
+    user_dir = godot_user_dir()
+    user_dir.mkdir(parents=True, exist_ok=True)
+    conf_file = user_dir / "gdai_mcp_project_config.json"
+    conf = json.loads(conf_file.read_text(encoding="utf-8")) if conf_file.exists() else {}
+    conf.update({"GDAI_MCP_SERVER_PORT": str(mcp_port), "GDAI_RUNTIME_SERVER_PORT": str(runtime_port)})
+    conf_file.write_text(json.dumps(conf, indent=2), encoding="utf-8")
+    mcp_file = ROOT / ".mcp.json"
+    cfg = json.loads(mcp_file.read_text(encoding="utf-8")) if mcp_file.exists() else {}
+    cfg.setdefault("mcpServers", {})["gdai-mcp"] = {
+        "command": "uv", "args": ["run", (GDAI / "gdai_mcp_server.py").as_posix()],
+        "env": {"GDAI_MCP_SERVER_PORT": str(gdai_ports()[0])}}
+    mcp_file.write_text(json.dumps(cfg, indent=2) + "\n", encoding="utf-8")
+    print(f"plugin: {GDAI}")
+    print("enabled through game/override.cfg, MCP server in .mcp.json (both local, not in git)")
+    print(f"ports: {gdai_ports()[0]} (editor), {gdai_ports()[1]} (running game)")
+    print("Open the editor with `gk editor`, then restart Claude Code so it picks up .mcp.json.")
+    return 0
+
+
 def cmd_blender(a: argparse.Namespace) -> int:
     blender = find_blender(load_env())
     if not blender:
@@ -653,6 +748,11 @@ def main() -> int:
     s.add_argument("action", choices=["build", "open"])
     s.add_argument("--offline", action="store_true", help="skip GitHub issue lookup")
     s.set_defaults(fn=cmd_gdd)
+    sub.add_parser("editor", help="open the Godot editor on this checkout").set_defaults(fn=cmd_editor)
+    s = sub.add_parser("gdai", help="optional Godot MCP plugin (own licence per person)")
+    s.add_argument("action", choices=["install", "configure"])
+    s.add_argument("zip", nargs="?")
+    s.set_defaults(fn=cmd_gdai)
     s = sub.add_parser("blender", help="run a headless Blender script from tools/blender")
     s.add_argument("script")
     s.add_argument("args", nargs="*")
@@ -666,6 +766,8 @@ def main() -> int:
     a = p.parse_args(argv)
     if hasattr(a, "args"):
         a.args = list(a.args) + extra
+    if a.cmd == "gdai" and a.action == "install" and not a.zip:
+        p.error("gdai install needs the path to the plugin zip")
     if a.cmd == "worktree" and a.action != "list" and not (a.issue and a.slug):
         p.error("worktree add/remove needs <issue> <slug>")
     return a.fn(a)

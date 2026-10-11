@@ -1,17 +1,31 @@
 ---
 name: kickoff
-description: Start a new game from the gamekit template and run its preproduction - name it, set up the repo and shared media, then build the GDD together (vision, pillars, sections, style direction, references) until the first greybox tickets exist. Use on day one of a game, or to resume preproduction. Usage: /kickoff [game idea]
+description: Start a new game from the gamekit template and run its preproduction - set up the repo and machine, then build the GDD together (vision, pillars, sections, style direction, references) until the first greybox tickets exist. Use on day one of a game, or to resume preproduction. Usage: /kickoff [game idea]
 argument-hint: [the game idea, in a sentence]
 disable-model-invocation: true
 ---
 
 Preproduction produces a GDD people can see and hear, then a short list of greybox tickets. It produces no game code beyond throwaway prototypes. Work through the stages in order; each ends with something written down. Sessions with several people: one person drives, everyone answers. `gk` means `uv run tools/gk.py`.
 
-## 0. Machine and repo (once)
+## 0. Repo and machine
 
-1. `gk setup`, then `gk doctor`. Fix required items before going on.
-2. New game: set the name in `design/GDD.md` (`title:`) and `game/project.godot` (`config/name`). Create the GitHub repo if there is none (`gh repo create`, private unless told otherwise), then `gk labels`.
-3. Agree on the shared media location and put it in each person's `.env` as `MEDIA_REMOTE` (see `.env.example`). Until then media stays local, which is fine for a solo start.
+The person should not have to do any of this by hand. Check each item and do what is missing; ask only what is listed under "Ask".
+
+**Ask, in one message:** the game's working title (it can change), the GitHub repo name (default: the folder name) and owner (default: their own account), and whether they have a Godot MCP plugin zip (optional, see `godot-editor`). Repos are created private unless they say otherwise.
+
+1. **Tools.** `git`, `gh` (logged in: `gh auth status`) and `uv` must exist. Missing: say exactly what to install and stop.
+2. **Git.** No `.git` here, or it still points at the template's remote: `git init -b main` (remove a template `.git` first, after confirming this folder is the new game and not a clone someone is working in).
+3. **Make it this game's repo.**
+   - Title in `design/GDD.md` (`title:`) and `game/project.godot` (`config/name`).
+   - Replace the first heading and paragraph of `README.md` with the game's name and one line; keep the rest.
+   - Delete template-only files: `docs/plan.md`, `docs/spikes.md`, `bootstrap/`.
+4. **Machine.** `gk setup`. If Godot is not found, look for it (`where godot` / `which godot`, common install folders); if still unknown, ask for the path and write `GODOT=` into `.env`. Then `gk doctor` until required items are ok, and `gk check` and `gk test` to prove the project runs.
+5. **First commit and GitHub.** `git add -A`, commit "Start <title> from gamekit", then `gh repo create <owner>/<name> --private --source . --push`. Then `gk labels`. Check the first CI run goes green (`gh run watch`).
+6. **Plugin, if they have one.** `gk gdai install <zip>`.
+7. **Shared media.** Solo start: skip, media stays local. With friends: agree on a location and set `MEDIA_REMOTE` in `.env` (see `.env.example`); tell them each person sets the same.
+8. **Invite.** Ask for the friends' GitHub logins and invite each (`gh api repos/{owner}/{repo}/collaborators/<login> -X PUT`). Point them at "Join a game" in the README.
+
+Already done on a previous run: skip straight to the first unfinished stage below.
 
 ## 1. The idea
 
@@ -49,4 +63,4 @@ Preproduction is over when:
 - each feel-critical section has an accepted reference
 - T0 tickets exist for the core loop
 
-Show the result with `gk gdd open`. Then `/board`, and people start claiming.
+Commit and push the GDD, show the result with `gk gdd open`, then `/board`, and people start claiming.
