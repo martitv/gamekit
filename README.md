@@ -6,30 +6,18 @@ It gives you a design document you can see and hear, a way to get from "I'll kno
 
 ## Start a game
 
-1. Install once: [Godot 4.7](https://godotengine.org/download), [uv](https://docs.astral.sh/uv/), [GitHub CLI](https://cli.github.com/) (`gh auth login`), [Claude Code](https://claude.com/claude-code). Optional: Blender, ffmpeg, rclone.
-2. Install the starter skill once: copy `bootstrap/gamekit/` from this repo to `~/.claude/skills/gamekit/`.
-3. Make an empty folder for the game, open Claude Code in it and run `/gamekit`.
+1. Install [Claude Code](https://claude.com/claude-code). Copy `.claude/skills/gamekit/` from this repo to `~/.claude/skills/gamekit/` (once per machine).
+2. Make an empty folder for the game, open Claude Code in it and run `/gamekit`.
+3. Restart Claude Code when it says so, then run `/kickoff`.
 
-That pulls the template into the folder and runs kickoff, which names the game, creates the private GitHub repo, sets up your machine, creates the labels, invites your friends and then starts on the design with you.
-
-Already inside a copy of the template (for example from GitHub's **Use this template**)? Run `/kickoff` directly.
+`/gamekit` pulls the template into the folder, checks your machine (git, GitHub CLI, uv, Godot 4.7, optional Blender, ffmpeg, keys) and offers to install or configure whatever is missing. Then it names the game, creates the private GitHub repo, sets up labels and CI, and invites your friends. `/kickoff` is the design phase: idea, pillars, sections, style, references, first tickets.
 
 ## Join a game
 
-Install the tools from step 1, clone the game's repo, then in it:
+1. Install [Claude Code](https://claude.com/claude-code) and git, and clone the game's repo.
+2. Open Claude Code in it and run `/gamekit`.
 
-```
-uv run tools/gk.py setup
-```
-
-Put the path to your Godot executable in `.env` as `GODOT=` if setup did not find it, add any API keys you have, and set `MEDIA_REMOTE` to what your team agreed on. Then:
-
-```
-uv run tools/gk.py media pull
-uv run tools/gk.py gdd open
-```
-
-and ask Claude for `/board`.
+It checks your machine the same way, offers to fix what is missing, pulls the shared media, opens the GDD and shows you the board. Run it again whenever something on your machine seems off.
 
 ## Day to day
 
