@@ -34,6 +34,8 @@ Show the candidates side by side: `gk gdd open`, section page. Ask which is clos
 
 Edit the selected take; never regenerate it from text. The accepted image is the input, the prompt names what stays and the one thing that changes: "keep B exactly; change only the trail colour to cyan". Each edit gets a new id and `--parent <previous id>`. Reject superseded edits with the reason.
 
+An image edit model holds on to the rendering of its input. Edits change content well (an outfit, a creature, a prop, the scenery) but will not move the rendering style (how detailed, how smooth, which era of game it looks like); two tries that come back near-identical mean stop. For a style shift, explore again from text with the selected take's content described, or write the difference as a convention in the style guide.
+
 ## 5. Accept
 
 When the human says that is it: `gk ref set <section> <id> accepted`. Then:

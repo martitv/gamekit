@@ -1,3 +1,7 @@
+# /// script
+# requires-python = ">=3.10"
+# dependencies = ["fal-client>=0.13.2,<1", "python-dotenv>=1,<2"]
+# ///
 """Small portable fal queue helper. Dry runs never import the SDK or use the network."""
 import argparse
 import hashlib
@@ -171,6 +175,9 @@ def upload(args, sdk=None):
     source = Path(args.file)
     digest = hashlib.sha256(source.read_bytes()).hexdigest()
     receipt = Path(args.out)
+    # Like submit, --out may name the task directory; the receipt is then upload.json inside it.
+    if receipt.suffix.lower() != ".json":
+        receipt = receipt / "upload.json"
     if receipt.exists():
         previous = read_json(receipt)
         if previous.get("sha256") == digest and previous.get("url"):
@@ -196,7 +203,7 @@ def main(argv=None):
         command.add_argument("--job", required=True)
     up = commands.add_parser("upload", help="Upload a local reference; save its URL without printing it")
     up.add_argument("--file", required=True)
-    up.add_argument("--out", required=True)
+    up.add_argument("--out", required=True, help="Task directory (writes upload.json in it) or a .json receipt path")
     args = parser.parse_args(argv)
     try:
         result = submit(args) if args.command == "submit" else upload(args) if args.command == "upload" else resume(args)
