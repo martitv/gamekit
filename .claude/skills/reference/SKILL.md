@@ -44,6 +44,25 @@ When the human says that is it: `gk ref set <section> <id> accepted`. Then:
 
 ## 6. Derive
 
-An accepted concept is not an asset. Route the next step with `3d-production-routing`: character sheet then mesh, motion clip then animation, layer breakdown then VFX, event inventory then audio. Each derived thing (the sheet, the mesh preview) is registered in the same ledger with `--parent`.
+An accepted concept is not an asset. Read `docs/asset-conventions.md` (file locations, ledger, tiers, Godot checks), then pick the next step. Each skill's presence does not mean its MCP, CLI, account or editor is connected; check first.
+
+| Need | Skill |
+| --- | --- |
+| Explore silhouettes or edit an accepted image | `image-reference-workflow` |
+| Front sheet, parts and modeling references | `character-sheet-pipeline` |
+| Images, meshes, material maps or video through fal.ai | `fal-ai-generation` |
+| Existing Higgsfield account | `higgsfield-workflow` |
+| Mesh through Tripo3D | `tripo-generation` |
+| Validate and deliver a PBR material | `materials-to-game` |
+| Motion timing | `motion-reference-workflow` or `video-watch` |
+| Rig, skin, animate and export in Blender | `blender-game-animation` |
+| Clips and locomotion transitions in Godot | `game-animation-integration` |
+| Event-driven VFX | `game-vfx-workflow` |
+| HUD or menu | `game-ui-workflow` |
+| Playable level | `game-level-design` |
+| Game sounds | `game-audio-workflow` |
+| Verify in the actual game | `review-gate` |
+
+Register each derived thing (sheet, mesh preview) in the same ledger with `--parent`. Accept concept and mesh separately; for a mesh check topology, scale, materials, rig, root motion and engine import as they apply.
 
 Concept accepted, asset verified in engine, and result accepted by a human are three different facts. Keep them apart in everything you report.

@@ -15,7 +15,7 @@ Then read `design/GDD.md` and `design/sections/` to see how far preproduction al
 
 ## 1. The idea
 
-`/grilling` on the idea itself, breadth first: what the player does minute to minute, why it is fun, what it is like, what it is not, how big it is allowed to get. Write the one-liner, Vision, Core loop and Not this game into `design/GDD.md`.
+`/grill` on the idea itself, breadth first: what the player does minute to minute, why it is fun, what it is like, what it is not, how big it is allowed to get. Write the one-liner, Vision, Core loop and Not this game into `design/GDD.md`.
 
 ## 2. Pillars
 
@@ -31,7 +31,7 @@ Before any section gets a look: `/reference style-master "overall look"` to find
 
 ## 5. Depth, feel-critical first
 
-For each feel-critical section, then the rest of the core loop: `/grill-with-gdd` until status `In Design` or `Approved`, then `/reference` for what the player sees and hears. A quick `/prototype` settles feel questions that talking cannot.
+For each feel-critical section, then the rest of the core loop: `/grill` until status `In Design` or `Approved`, then `/reference` for what the player sees and hears. A quick `/prototype` settles feel questions that talking cannot.
 
 Run `/ubiquitous-language` once the sections have settled.
 

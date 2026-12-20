@@ -5,7 +5,7 @@ description: Capture a task as a GitHub issue in seconds - fills the ticket temp
 
 `/task "<title>"`. A ten-second operation. Do not turn it into a design session.
 
-**Is it a task?** A design decision belongs in the GDD (`/grill-with-gdd`). A look-and-feel verdict that will matter again belongs in a style guide (`/style-guide`). A thing to be done and then finished is a task.
+**Is it a task?** A design decision belongs in the GDD (`/grill`). A look-and-feel verdict that will matter again belongs in a style guide (`/style-guide`). A thing to be done and then finished is a task.
 
 1. **Draft** from `.github/ISSUE_TEMPLATE/ticket.md`: Goal, GDD section slug, Tier, Acceptance, Reference, Touches. Leave a part out rather than inventing it.
 2. **Label.** One priority (default `P2`; `P0` only for broken or blocking), one tier (default `T0`; a polish pass on something existing is one tier above its current state), at least one `area:*`, `ticket`, and `bug` or `hitl` where they apply. Never apply `afk`: that is a human's call. State the guesses in one line.

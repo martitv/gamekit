@@ -1,6 +1,6 @@
 # gamekit
 
-A Godot 4.7 3D game built by several people, each with their own Claude Code session. `gk` means `uv run tools/gk.py` (cross-platform; never call Godot directly).
+A Godot 4.8 3D game built by several people, each with their own Claude Code session. `gk` means `uv run tools/gk.py` (cross-platform; never call Godot directly).
 
 ## Layout
 
@@ -28,4 +28,4 @@ A Godot 4.7 3D game built by several people, each with their own Claude Code ses
 
 ## Flow
 
-`/kickoff` → `/grill-with-gdd` → `/reference` → `/to-spec` → `/to-tickets` → `/board` → `/claim` → `/implement` → human verdict → `/done`. See `docs/workflow.md`.
+`/kickoff` → `/grill` → `/reference` → `/to-spec` → `/to-tickets` → `/board` → `/claim` → `/implement` → human verdict → `/done`. See `docs/workflow.md`.

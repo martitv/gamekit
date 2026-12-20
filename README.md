@@ -1,6 +1,6 @@
 # gamekit
 
-A template for making a Godot 4.7 3D game with friends, each driving their own Claude Code session.
+A template for making a Godot 4.8 3D game with friends, each driving their own Claude Code session.
 
 It gives you a design document you can see and hear, a way to get from "I'll know it when I see it" to an agreed reference, tickets that say how polished something should be, an independent check before work is shown to a human, and a board that keeps parallel work from colliding.
 
@@ -10,7 +10,7 @@ It gives you a design document you can see and hear, a way to get from "I'll kno
 2. Make an empty folder for the game, open Claude Code in it and run `/gamekit`.
 3. Restart Claude Code when it says so, then run `/kickoff`.
 
-`/gamekit` pulls the template into the folder, checks your machine (git, GitHub CLI, uv, Godot 4.7, optional Blender, ffmpeg, keys) and offers to install or configure whatever is missing. Then it names the game, creates the private GitHub repo, sets up labels and CI, and invites your friends. `/kickoff` is the design phase: idea, pillars, sections, style, references, first tickets.
+`/gamekit` pulls the template into the folder, checks your machine (git, GitHub CLI, uv, Godot 4.8, optional Blender, ffmpeg, keys) and offers to install or configure whatever is missing. Then it names the game, creates the private GitHub repo, sets up labels and CI, and invites your friends. `/kickoff` is the design phase: idea, pillars, sections, style, references, first tickets.
 
 ## Join a game
 
@@ -25,7 +25,7 @@ It checks your machine the same way, offers to fix what is missing, pulls the sh
 | --- | --- |
 | See the design, references and progress | `uv run tools/gk.py gdd open` |
 | See what to work on and who is on what | `/board` |
-| Design a feature | `/grill-with-gdd` |
+| Design a feature | `/grill` |
 | Find the look or sound of something | `/reference <section> <thing>` |
 | Turn a design into work | `/to-spec`, then `/to-tickets` |
 | Pick up a ticket | `/claim <n>`, then `/implement <n>` |
@@ -40,7 +40,7 @@ It checks your machine the same way, offers to fix what is missing, pulls the sh
 - **`design/`**: GDD, sections, style guides, reference ledgers, devlog. Rendered by `gk gdd open` with galleries, progress, milestones and credits.
 - **`game/`**: Godot project with GUT, a demo scaffold (fly camera, variants, sliders that save) and an example.
 - **`tools/gk.py`**: one cross-platform command for Godot runs, tests, type checks, captures, media sync, worktrees, labels and headless Blender.
-- **`.claude/skills/`**: the workflows. Design and engineering (grilling, wayfinder, to-spec, to-tickets, implement, tdd, review, diagnosing-bugs, improve-codebase-architecture, handoff), collaboration (board, task, claim, done), GDD (kickoff, gdd, reference, style-guide, devlog), judging (demo, prototype, review-gate, gameplay-visual-review) and asset pipelines (routing, image references, character sheets, fal.ai, Higgsfield, Tripo, materials, motion references, Blender animation, animation integration, VFX, audio, UI, levels, video inspection).
+- **`.claude/skills/`**: the workflows. Design and engineering (grill, wayfinder, to-spec, to-tickets, implement, tdd, review, diagnosing-bugs, architecture, handoff), collaboration (board, task, claim, done), GDD (kickoff, gdd, reference, style-guide, devlog), judging (demo, prototype, review-gate) and asset pipelines (image references, character sheets, fal.ai, Higgsfield, Tripo, materials, motion references, Blender animation, animation integration, VFX, audio, UI, levels, video inspection).
 
 ## Godot editor MCP (optional)
 

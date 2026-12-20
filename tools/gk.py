@@ -154,7 +154,7 @@ def godot_env() -> dict[str, str]:
 def need_godot() -> str:
     g = find_godot(load_env())
     if not g:
-        sys.exit("Godot not found. Set GODOT=<path to Godot 4.7 executable> in .env (see .env.example).")
+        sys.exit("Godot not found. Set GODOT=<path to Godot 4.8 executable> in .env (see .env.example).")
     return g
 
 
@@ -271,7 +271,7 @@ def cmd_doctor(a: argparse.Namespace) -> int:
     ver = ""
     if godot:
         ver = sh([godot, "--version"]).stdout.strip()
-    add("Godot 4.7", bool(godot) and ver.startswith("4.7"), f"{ver} {godot}" if godot else "set GODOT in .env")
+    add("Godot 4.8", bool(godot) and ver.startswith("4.8"), f"{ver} {godot}" if godot else "set GODOT in .env")
     add("GUT addon", (GAME / "addons/gut/plugin.cfg").exists(), "game/addons/gut")
     add("class cache", (GAME / ".godot/global_script_class_cache.cfg").exists(),
         "run: uv run tools/gk.py import", required=False)

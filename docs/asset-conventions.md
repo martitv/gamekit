@@ -7,7 +7,7 @@ Shared rules for every asset skill (`image-reference-workflow`, `fal-ai-generati
 1. **Reference first.** Nothing visual or audible above T0 is built without an accepted reference in the section's ledger (`/reference`).
 2. **Tier decides the effort.** Read `docs/tiers.md`. T0 and T1 use primitives and placeholders; do not generate assets for them.
 3. **Style guide decides the look.** `design/style/master.md` plus the sub-guide for the craft, rulings included.
-4. **Engine decides whether it works.** A finished generation job, a nice render or a valid export proves nothing about the game. Check it in a demo scene at gameplay distance (`/demo`, `gameplay-visual-review`), then `/review-gate`.
+4. **Engine decides whether it works.** A finished generation job, a nice render or a valid export proves nothing about the game. Check it in a demo scene at gameplay distance (`/demo`), then `/review-gate`.
 
 ## Four separate facts
 

@@ -3,7 +3,7 @@ name: godot
 description: How to run, test, check and capture the Godot project in this repo, and the conventions its code and scenes follow. Use before running Godot in any way, before writing GDScript or editing scenes, and when a Godot run behaves strangely.
 ---
 
-The Godot 4.7 project is in `game/` (`res://` is `game/`). Everything goes through `gk` = `uv run tools/gk.py`, which works the same on Windows, macOS and Linux.
+The Godot 4.8 project is in `game/` (`res://` is `game/`). Everything goes through `gk` = `uv run tools/gk.py`, which works the same on Windows, macOS and Linux.
 
 ## Commands
 

@@ -7,7 +7,7 @@ How an idea becomes something in the game, and how several people work on it at 
 ```
 idea
   /kickoff            new game: vision, pillars, sections, style direction
-  /grill-with-gdd     one feature: decisions land in design/sections/ and the glossary
+  /grill              one feature: decisions land in design/sections/ and the glossary
   /reference          what it looks, moves and sounds like: accepted references in the GDD
   /to-spec            spec issue (label: spec), with seams and target tier
   /to-tickets         vertical slices (label: ticket), one tier each, with blocking edges
@@ -62,6 +62,6 @@ For grilling, kickoff and reference picking, one person drives a single Claude C
 ## Humans and agents
 
 - A session finishing work is not approval. It reports ready and stops.
-- Visual and audio work passes `/review-gate` before a human is asked to look.
+- Visual and audio work passes `/review-gate` before a human is asked to look. Above T0, run it as a `/goal` loop (template in the skill): build, fresh reviewer, verdict, max 3 rounds.
 - Humans judge in a live window (`gk run`), with variants and sliders, not from screenshots.
 - `/done` is typed by a human, except on issues a human labelled `afk`.

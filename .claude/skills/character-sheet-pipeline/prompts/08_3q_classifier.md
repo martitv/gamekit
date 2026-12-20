@@ -127,6 +127,6 @@ Each verification call is one vision request — small image input, ~200 token J
 - The user explicitly says "skip verification, accept first attempt" — log it in the manifest, ship.
 - Stage 6 (360 videos) — verification is harder on video; do a visual sanity pass instead of automated classifier for now.
 
-## Why GPT-4/5 vision and not Claude vision
+## Which vision model
 
-Both work. OpenAI vision was chosen as the default for this version because (a) the pipeline already integrates an OpenAI image call at Stage 2B, so an OPENAI_API_KEY is required regardless, and (b) the strict-rubric JSON output mode is well-trodden territory on GPT-4o / GPT-5. If you prefer Anthropic-only, replace the call with claude-opus-4-7 vision and keep the prompt identical — the rubric is portable.
+Any vision model works; the rubric is portable. Default: the host's own image tools. Use an external vision API only if configured.

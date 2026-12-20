@@ -4,7 +4,7 @@ description: Synthesize the current conversation and its GDD section into a spec
 argument-hint: [GDD section slug]
 ---
 
-Turn the conversation into a spec. **Do not interview.** Grilling already happened (`/grill-with-gdd` or a `/wayfinder` map). If a load-bearing decision is unresolved, list it under Open questions, or route back to grilling if it blocks everything. Run in the same context window as the grilling.
+Turn the conversation into a spec. **Do not interview.** Grilling already happened (`/grill` or a `/wayfinder` map). If a load-bearing decision is unresolved, list it under Open questions, or route back to grilling if it blocks everything. Run in the same context window as the grilling.
 
 1. **Read context.** `design/GDD.md`, the target section in `design/sections/`, `design/ubiquitous-language.md`. If the section's status is `Idea`, stop: specs are written against `In Design` or `Approved` sections.
 2. **Confirm the seams.** Sketch where the feature will be tested: public component APIs, signals, observable node state. Prefer existing seams, as few and as high as possible. Check them with the user. This is the only question this skill asks.

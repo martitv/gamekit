@@ -10,3 +10,4 @@ One line per trap that cost someone time. Newest last. Add to it from `/done`.
 - Movie-writer captures run at a fixed step: anything driven by wall-clock time (`Time.get_ticks_msec`) will not match what is recorded. Drive demos from `delta`.
 - A fresh worktree has no `.godot/` cache; `gk worktree add` copies it, otherwise run `gk import` first.
 - Windows has a 260-character path limit; keep worktrees on the short sibling path `gk worktree add` uses.
+- A property read off a `const X = preload(...)` resource (`X.some_value`) is folded when the script compiles and never sees later changes (demo sliders then move nothing). Hold the resource in a `var` instead.

@@ -23,14 +23,14 @@ Needs `git` and `gh`; if either is missing do step 3 first. Then:
 gh repo clone martitv/gamekit .gamekit-tmp -- --depth 1
 ```
 
-Move everything from `.gamekit-tmp/` into the folder **except its `.git`**, delete `.gamekit-tmp/`. The game starts with no history and no link to the template. Clone refused: the person has no access to the template repo; say so and stop.
+Move everything from `.gamekit-tmp/` into the folder **except its `.git` and `kit-dev/`** (notes from building the kit), delete `.gamekit-tmp/`. The game starts with no history and no link to the template. Clone refused: the person has no access to the template repo; say so and stop.
 
 ## 3. Check the machine
 
 Check in this order, because later checks need earlier tools. Collect all results, then show one list: ok, missing (required), missing (optional), each with what it is for.
 
 1. **Required tools**, checked directly: `git --version`, `gh --version` and `gh auth status`, `uv --version`.
-2. **Everything else**: `gk setup` (creates `.env`, installs the git hooks and filter, runs the first import when Godot is known), then `gk doctor`. Its table covers Godot 4.7, the test addon, hooks, Blender, ffmpeg, the media remote, rclone, API keys and the optional editor plugin.
+2. **Everything else**: `gk setup` (creates `.env`, installs the git hooks and filter, runs the first import when Godot is known), then `gk doctor`. Its table covers Godot 4.8, the test addon, hooks, Blender, ffmpeg, the media remote, rclone, API keys and the optional editor plugin.
 3. **Prove it runs**: `gk check` and `gk test`. Both must pass before this skill calls the machine ready.
 
 Then offer to fix, one yes per group:
@@ -42,13 +42,13 @@ Then offer to fix, one yes per group:
   | git | `Git.Git` | `git` |
   | GitHub CLI | `GitHub.cli` | `gh` |
   | uv | `astral-sh.uv` | `uv` |
-  | Godot 4.7 | `GodotEngine.GodotEngine` | `--cask godot` |
+  | Godot 4.8 | `GodotEngine.GodotEngine` | `--cask godot` |
   | Blender (optional) | `BlenderFoundation.Blender` | `--cask blender` |
   | ffmpeg (optional) | `Gyan.FFmpeg` | `ffmpeg` |
   | rclone (optional) | `Rclone.Rclone` | `rclone` |
 
   A freshly installed tool is often not on PATH until a new terminal is opened; say so rather than reporting it missing again. `gh auth login` is interactive: ask the person to run it themselves (`! gh auth login`).
-- **Godot not found or wrong version.** Look for it (`where godot` / `which godot`, Downloads, Desktop, Program Files, `/Applications`). Found: write `GODOT=<path>` into `.env`. Not found: offer the install above, or ask for the path. The project needs 4.7; a different minor version is a required-item failure, not a warning.
+- **Godot not found or wrong version.** Look for it (`where godot` / `which godot`, Downloads, Desktop, Program Files, `/Applications`). Found: write `GODOT=<path>` into `.env`. Not found: offer the install above, or ask for the path. The project needs 4.8; a different minor version is a required-item failure, not a warning.
 - **API keys** (`FAL_KEY`, `TRIPO_API_KEY`, `ELEVENLABS_API_KEY`). All optional. Say what each unlocks and ask whether they have one. Have them paste it into `.env` themselves; do not ask for a key in chat and never print one.
 - **Editor plugin** (optional, own licence per person): if they have the GDAI MCP zip, `gk gdai install <zip>`. Do not suggest buying it.
 
@@ -59,7 +59,7 @@ Optional items they decline are fine. Say what will not work without each and mo
 **Ask, in one message:** working title (it can change), GitHub repo name (default: folder name) and owner (default: their account), and friends' GitHub logins if they want to invite now. Private unless they say otherwise.
 
 1. `git init -b main` if there is no repo.
-2. Title in `design/GDD.md` (`title:`) and `game/project.godot` (`config/name`). Replace the first heading and paragraph of `README.md` with the game's name and one line; keep the rest. Delete template-only files: `docs/plan.md`, `docs/spikes.md`.
+2. Title in `design/GDD.md` (`title:`) and `game/project.godot` (`config/name`). Replace the first heading and paragraph of `README.md` with the game's name and one line; keep the rest. Delete `kit-dev/` if it came along.
 3. `gk import`, `gk check`, `gk test` again after the rename.
 4. `git add -A`, commit "Start <title> from gamekit", `gh repo create <owner>/<name> --private --source . --push`, then `gk labels`. Watch the first CI run go green (`gh run watch`).
 5. Invite friends: `gh api repos/{owner}/{repo}/collaborators/<login> -X PUT` each. Tell them: clone the repo, open Claude Code in it, run `/gamekit`.
