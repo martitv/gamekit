@@ -218,16 +218,20 @@ def build(root: Path, cache: Path, use_gh: bool = True) -> Path:
                 f'<h2>Milestones</h2><div class="mss">{ms}</div>')
     pages.append(("overview", "Overview", overview))
 
-    for s in sections:
-        groups = {st: [r for r in s["refs"] if r["state"] == st] for st in ("accepted", "selected", "candidate", "rejected")}
-        refs_html = ""
+    def galleries(refs: list[dict]) -> str:
+        groups = {st: [r for r in refs if r["state"] == st] for st in ("accepted", "selected", "candidate", "rejected")}
+        out = ""
         for st, label in (("accepted", "Accepted references"), ("selected", "Selected, in revision"),
                           ("candidate", "Candidates")):
             if groups[st]:
-                refs_html += f'<h3>{label}</h3><div class="gallery">{"".join(ref_card(r, cache) for r in groups[st])}</div>'
+                out += f'<h3>{label}</h3><div class="gallery">{"".join(ref_card(r, cache) for r in groups[st])}</div>'
         if groups["rejected"]:
-            refs_html += (f'<details class="grave"><summary>Graveyard: {len(groups["rejected"])} rejected take(s)</summary>'
-                          f'<div class="gallery">{"".join(ref_card(r, cache) for r in groups["rejected"])}</div></details>')
+            out += (f'<details class="grave"><summary>Graveyard: {len(groups["rejected"])} rejected take(s)</summary>'
+                    f'<div class="gallery">{"".join(ref_card(r, cache) for r in groups["rejected"])}</div></details>')
+        return out
+
+    for s in sections:
+        refs_html = galleries(s["refs"])
         its = by_section.get(s["slug"], [])
         issue_html = ""
         if its:
@@ -334,4 +338,5 @@ h1{font-size:30px;margin:18px 0 10px}h2{margin:34px 0 10px;padding-bottom:6px;bo
 function show(){var id=(location.hash||'#overview').slice(1);var found=false;document.querySelectorAll('section').forEach(function(s){var on=s.id===id;s.classList.toggle('on',on);found=found||on});
 if(!found)document.getElementById('overview').classList.add('on');document.querySelectorAll('header a,aside a').forEach(function(a){a.classList.toggle('on',a.getAttribute('href')==='#'+id)});scrollTo(0,0)}
 function zoom(i){var z=document.getElementById('zoom');z.firstChild.src=i.src;z.style.display='flex'}addEventListener('hashchange',show);show();
+document.querySelectorAll('audio,video').forEach(function(m){m.volume=0.1});
 </script></body></html>"""
