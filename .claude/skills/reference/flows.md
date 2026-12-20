@@ -13,6 +13,8 @@
 
 Claude paints. The person only picks or marks.
 
+Use paintover for scenes, levels and props that fill the frame. A character under about 150 px tall at the gameplay camera: make a concept batch, then paste each take into the capture at its real size (scale check, no cost) before the pick.
+
 1. Capture the greybox at the gameplay camera: `gk capture demo/<scene>.tscn --seconds 1 --stills 1 --out .gk/paintover/<thing>`.
 2. Read the still. If the framing is not the gameplay view, fix the camera and capture again.
 3. Find the edit endpoint and its price (`fal-ai-generation`, for example `fal-ai/nano-banana-pro/edit`). State the cost of 3-4 edits. Get a yes.
