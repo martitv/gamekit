@@ -724,7 +724,8 @@ def open_editor(path: Path, editor: str) -> None:
         cmd = ["xdg-open", str(path)]
     before = path.stat().st_mtime
     start = dt.datetime.now()
-    print(f"opened {path} in {Path(cmd[0]).stem}. Draw on it, save (same file, PNG), close the editor.",
+    slow = " Krita can take 30 s to open the first time." if "krita" in Path(cmd[0]).stem.lower() else ""
+    print(f"opened {path} in {Path(cmd[0]).stem}.{slow} Draw on it, save (same file, PNG), close the editor.",
           flush=True)
     subprocess.run(cmd)
     if (dt.datetime.now() - start).total_seconds() > 5 or path.stat().st_mtime != before:

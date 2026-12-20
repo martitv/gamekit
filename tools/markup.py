@@ -46,21 +46,9 @@ def _regions(mask: Image.Image) -> list[tuple[int, int, int, int, int]]:
     return out
 
 
-def _pad_merge(boxes: list[tuple[int, int, int, int]], w: int, h: int) -> list[tuple[int, int, int, int]]:
+def _pad(boxes: list[tuple[int, int, int, int]], w: int, h: int) -> list[tuple[int, int, int, int]]:
+    """Pad each mark for context. Marks stay separate even when their padded crops overlap."""
     boxes = [(max(0, a - PAD), max(0, b - PAD), min(w, c + PAD), min(h, d + PAD)) for a, b, c, d in boxes]
-    merged = True
-    while merged:
-        merged = False
-        for i in range(len(boxes)):
-            for j in range(i + 1, len(boxes)):
-                a, b = boxes[i], boxes[j]
-                if a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]:
-                    boxes[i] = (min(a[0], b[0]), min(a[1], b[1]), max(a[2], b[2]), max(a[3], b[3]))
-                    del boxes[j]
-                    merged = True
-                    break
-            if merged:
-                break
     return sorted(boxes, key=lambda r: (r[1] // 64, r[0]))  # reading order
 
 
@@ -75,7 +63,7 @@ def diff(original: Path, marked: Path, out: Path) -> list[dict]:
     out.mkdir(parents=True, exist_ok=True)
     for old in list(out.glob("crop-*.png")) + [out / "overview.png"]:
         old.unlink(missing_ok=True)
-    boxes = _pad_merge([r[:4] for r in _regions(mask)], *a.size)
+    boxes = _pad([r[:4] for r in _regions(mask)], *a.size)
     regions = []
     over = b.copy()
     draw = ImageDraw.Draw(over)
