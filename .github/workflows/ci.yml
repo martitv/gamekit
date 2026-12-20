@@ -10,7 +10,7 @@ permissions:
 
 env:
   # Keep in sync with config/features in game/project.godot.
-  GODOT_VERSION: "4.7-stable"
+  GODOT_VERSION: "4.8-stable"
 
 jobs:
   test:

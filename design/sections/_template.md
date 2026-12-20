@@ -16,8 +16,13 @@ How it works. Rules, numbers that matter, edge cases.
 
 ## Look, sound and feel
 
-What it should look, sound and feel like, in words. The accepted references below are the authority;
-this text explains what to take from each one.
+What to take from each accepted reference, and what to ignore in it. The references are the authority.
+
+## Look checklist
+
+3-6 statements, each true or false in a still at gameplay zoom. Written at Accept by `/reference`. `/review-gate` checks against them.
+
+- 
 
 ## Open questions
 

@@ -1,25 +1,37 @@
 ---
 name: style-guide
-description: Record a look, sound or feel verdict as a ruling in the right style guide so no session repeats the mistake, and read the guides before any art, VFX, animation, UI or audio work. Use when a human accepts or rejects something for a reason that will apply again.
+description: "Read the style guides before visual or audio work, and add a pattern when the same look, sound or feel verdict comes up a second time. Use before art, VFX, animation, UI or audio work, and after a human verdict with a reason."
 ---
 
-The style guides in `design/style/` are how taste survives between sessions and between people. `master.md` holds the overall direction; `vfx.md`, `audio.md`, `animation.md`, `ui.md` and `environment.md` hold what is specific to each craft.
+Guides: `design/style/master.md` (all crafts), `vfx.md`, `audio.md`, `animation.md`, `ui.md`, `environment.md`. A guide is a short guide, not a rule book. It grows from verdicts.
 
-## Reading
+## Read
 
-Before visual or audio work, read `master.md` and the matching sub-guide in full, rulings included. Pass them to any agent you spawn for that work instead of restating style in your own words.
+1. Before visual or audio work, read `master.md` and the sub-guide for the craft.
+2. Give both files to any agent you start for that work. Do not restate them in your words.
 
-## Recording a ruling
+## Add a verdict
 
-A ruling is a verdict that will matter again. "Make this fireball smaller" is a task. "Projectiles are never wider than the caster's torso" is a ruling.
+1. Find where the verdict lives now:
 
-1. Phrase it as a checkable rule, not a preference. Include the number if there is one.
-2. Pick the narrowest guide that covers it; `master.md` only when it spans crafts.
-3. Append one line under `## Rulings`, newest last:
-   `- <rule> (<github login>, YYYY-MM-DD, #<issue>)`
-4. If a reference shows it, attach it: `uv run tools/gk.py ref add style-<guide> <id> <file> --state accepted --caption "<what it shows>"`.
-5. If the new ruling contradicts an older one, do not keep both: ask which wins, then strike the loser by rewriting the line, not by adding a third.
+   | Verdict | Put it in |
+   | --- | --- |
+   | First time | The thing's `## Look checklist` in its GDD section (`/reference`) |
+   | Second time, other thing | A pattern in the narrowest guide |
+   | A one-time change ("make this smaller") | The issue thread |
 
-Conventions (palette, scale, timing ranges, file formats, naming) go under `## Conventions` and are edited in place as they firm up.
+2. To find a repeat, search the look checklists (`design/sections/*.md`) and the rejection reasons (`design/refs/*.jsonl`).
+3. Write a pattern as one line under `## Patterns`, newest last:
+   `- <pattern> (<github login>, YYYY-MM-DD, #<issue>)`
+4. A pattern is one checkable statement. Use a number or a reference id when possible.
+5. Use `master.md` only when the pattern applies to more than one craft.
+6. If a reference shows the pattern: `gk ref add style-<guide> <id> <file> --state accepted --caption "<what it shows>"`.
+7. If a new pattern contradicts an old one, ask which stays. Rewrite the old line. Do not keep both.
 
-Rulings are short. The story of how the verdict was reached belongs in the issue thread.
+## Direction
+
+Max 5 lines per guide. Point at accepted references in the `style-<guide>` ledger. No adjectives without a reference.
+
+## Gate
+
+Keep each guide under 40 lines. When a guide gets longer, merge or delete patterns with the person.

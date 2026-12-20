@@ -1,35 +1,52 @@
 ---
 name: review-gate
-description: Independent check of visual or audio work before a human sees it - capture evidence from the real game, then have a fresh-context reviewer judge it against the ticket, tier and accepted reference. Use before saying work is ready. Usage: /review-gate <issue number>
-argument-hint: <issue number>
+description: "Gate for visual and audio tickets. Capture the real game, get a verdict from a fresh reviewer agent, repeat until PASS or 3 FAIL rounds. Use before you report visual or audio work as ready. Usage: /review-gate <issue number>"
+argument-hint: "<issue number>"
 ---
 
-The session that built something is the worst judge of it: it knows what it meant to make. This gate puts the result in front of a reviewer that only sees what a player would see. `gk` means `uv run tools/gk.py`.
+`gk` = `uv run tools/gk.py`. Work in `.gk/review/<n>/`. Round `<r>` captures go in `.gk/review/<n>/r<r>/`. Do not overwrite an earlier round.
 
-## 1. Build the evidence pack
+## Round (max 3)
 
-In `.gk/review/<n>/` (gitignored):
+1. Find `## Look checklist` in the ticket's GDD section. If it is missing, stop. Tell the user to add 3–6 statements with `/reference`.
+2. Write `brief.md`: ticket Acceptance as `A1..`, look checklist as `L1..`, tier definition (`docs/tiers.md`), reference paths (`gk ref list <section>`), `design/style/*.md` patterns. Copy verbatim. Add no implementation notes.
+3. Run `gk test`. Print its last line.
+4. Capture the production code path at normal gameplay zoom: `gk capture demo/<scene>.tscn --seconds <s> --out .gk/review/<n>/r<r>/on`.
+5. If the feature has a toggle, add `--out .gk/review/<n>/r<r>/off -- --off`. Keep camera, seed, framing and duration the same.
+6. Read the stills. Fix an empty, black or wrong capture before the review.
+7. Start a new reviewer with the Agent tool, not a fork. Give it the prompt below.
+8. Print `REVIEW ROUND <r>/3` and the full reviewer block in your reply.
 
-- `brief.md`: the ticket Goal and Acceptance verbatim, the tier with its definition from `docs/tiers.md`, the accepted reference ids with their local file paths under `design/media/`, and the rulings from the matching `design/style/*.md`. No implementation notes, no account of what you tried.
-- Captures from the production code path, following `gameplay-visual-review`:
-  `gk capture demo/<scene>.tscn --seconds <s> --out .gk/review/<n>/on`
-  and, where the feature can be toggled, the same command with `--out .gk/review/<n>/off -- --off`. Same scene, camera and duration for both. Normal gameplay zoom first; a close-up is extra evidence, not a replacement.
+Reviewer prompt:
 
-Look at the stills yourself first. If the capture is empty, black or shows the wrong thing, fix that before spending a review on it.
+> Review game work that you did not make. Read `.gk/review/<n>/brief.md`, its reference files, and each image in `.gk/review/<n>/r<r>/on/` and `.gk/review/<n>/r<r>/off/`. Read no other files. Counters and logs do not prove a visual result. Stills do not prove timing: mark timing CANNOT JUDGE. Output only:
+>
+> ```
+> CHECK <id>: PASS|FAIL|CANNOT JUDGE — <still file> — <what is seen>
+> DIFF: <difference from the reference>   (3 lines, largest first)
+> TIER: BELOW|AT|ABOVE — <what>
+> BROKEN: <clipping, missing parts, unreadable, debug visuals> or NONE
+> VERDICT: PASS|FAIL
+> ```
+>
+> Write one CHECK line for each id. VERDICT is PASS only if no CHECK is FAIL and BROKEN is NONE.
 
-## 2. Fresh-context review
+Audio: add the `audio.wav` paths. The reviewer checks presence, length, silence and clipping (`ffmpeg volumedetect`). Sound quality is CANNOT JUDGE.
 
-Spawn one agent with the Agent tool (not a fork: it must not inherit this conversation). Give it only paths. Prompt:
+## Decide
 
-> You are reviewing game work you did not make. Read `.gk/review/<n>/brief.md`, every reference file it lists, then every image under `.gk/review/<n>/on/` (and `off/` if present) with the Read tool. Do not read source code or any other file. Assume the build runs; judge only what is visible.
-> Report: (1) each acceptance criterion: PASS, FAIL or CANNOT JUDGE, citing the still and where in it; (2) the three largest differences from the reference; (3) tier check: anything below the stated tier, and anything polished beyond it; (4) anything that looks broken (clipping, missing parts, unreadable at this zoom, leftover debug visuals); (5) verdict: PASS or FAIL, one line.
-> Be specific and unsparing. "Looks good" is not a finding.
+- FAIL, round 1–2: fix the FAIL lines. Start the next round.
+- FAIL, round 3: stop. Report the CHECK lines that do not converge.
+- PASS: `gh issue comment <n>` with the block. `gh issue edit <n> --add-label needs-playtest`. Stop.
 
-Audio: include the `audio.wav` paths and ask only for what can be checked from files (present, length, silence, clipping via ffmpeg `volumedetect`). Whether it sounds right is CANNOT JUDGE.
+Do not edit the reference, look checklist or Acceptance. PASS means agent-verified, not human-accepted.
 
-## 3. Act on it
+## Loop with /goal
 
-- **FAIL**: fix, recapture, review again with a new agent. After three failed rounds stop and tell the human exactly what will not converge.
-- **PASS**: post the verdict as an issue comment (`gh issue comment <n>`), including every CANNOT JUDGE item. Add the `needs-playtest` label.
+The user runs this in auto mode:
 
-A pass means agent-verified. It never means accepted. Feel, timing and sound quality are the human's call, in a live demo scene (`gk run`), not from screenshots.
+```
+/goal Issue #<n>: the latest REVIEW ROUND printed VERDICT: PASS from a fresh reviewer agent, every CHECK line is PASS or CANNOT JUDGE, and `gk test` printed tests ok. Do not edit the accepted reference, the look checklist or the acceptance criteria. Or: 3 FAIL rounds printed, then report what does not converge. Stop after 25 turns.
+```
+
+The evaluator reads only the transcript. Print each result in your reply.

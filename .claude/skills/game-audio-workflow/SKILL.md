@@ -1,64 +1,35 @@
 ---
 name: game-audio-workflow
-description: Build and review game sound banks, map chosen takes to real events, and prepare or verify runtime playback with timing, repetition and mix limits. Use for unit voices, foley, impacts, UI cues and ambience.
+description: "Map sounds to real game events, get and select takes, put them in Godot on named buses and check them in a capture. Use for voices, foley, impacts, UI cues, ambience and music. Usage: /game-audio-workflow <issue>"
 ---
 
-# Game audio workflow
+Input: the ticket, its tier, the accepted audio reference and `design/style/audio.md`. `gk` = `uv run tools/gk.py`.
 
-Start with an event inventory and native motion/gameplay references. Separate
-unit voice, movement/gear, weapon air, material impact, victim reaction, UI,
-strategic alerts, music and ambience. A good recording can still be wrong for
-the event, camera distance or crowd mix.
+## Steps
 
-## Prepare and select material
+1. List the events. For each: meaning, gameplay anchor (signal or animation event), length, source (stock, generated, recorded).
+2. Match the tier (`docs/tiers.md`). T0: none or one blip. T1: one placeholder per key event.
+3. Get candidates. Generated: `fal-ai-generation`, cost first, job ids saved. Stock: write the licence.
+4. Keep source, edit and runtime file separate. Put sources in `design/media/sources/<section>/`. Record cuts, fades, gain and pitch changes.
+5. Register takes: `gk ref add <section> <id> <file> --caption "<event>"`. The user selects.
+6. Put runtime files in `game/assets/audio/`: `.ogg` for music and long loops, `.wav` for one-shots. Add a `CREDITS.md` line. Run `gk import`.
+7. Play each sound from its real event. Route it to a named bus, not Master.
+8. Run `gk capture`. Check `audio.wav` for presence, length, silence and clipping (`ffmpeg volumedetect`).
+9. Run `/review-gate`.
 
-For each event, record its meaning, motion anchor, source or generation route,
-desired length and review state. Reuse the user's chosen provider, voice and
-references. Inspect current tool capabilities instead of copying a stale model
-identifier. Keep generation IDs to recover pending jobs without duplicating them.
+## Output
 
-Use stable take IDs and direct local playback. Keep source, audition edit and
-runtime file distinct. Record cut points, fades, gain/pitch/time changes and
-source hashes. A compressed preview is not a lossless production master.
-Review actual samples for clipping, silence, format, duration and loop seams;
-technical checks do not establish the desired performance or tone.
+Issue comment: table of event, file, source, licence, bus, anchor. Say which checks were technical and which were a human listen.
 
-Keep candidate, liked-for-comparison, accepted, integrated and mix-reviewed
-states separate. Preserve rejected history without presenting it as selected.
-Do not normalize or replace an accepted original silently. One accepted source
-may map to multiple events without duplicate files.
+## Gotchas
 
-## Follow the real event
-
-Split an attack into optional effort, swing air, confirmed material contact and
-recipient reaction. A cancelled attack produces no contact sound. A death voice
-is separate from the body's actual landing. Footsteps follow planted-foot events
-or the project's verified distance/phase system; an arbitrary timer or a full
-audition loop may drift from the animation.
-
-Play one appropriate speaker for a group command, with per-speaker repetition
-limits. Repeated path updates may affect movement without repeating the voice.
-Choose concurrency, variation and distance limits from the actual mix. Coalesce
-related alerts and fire a match result once from the authoritative result event,
-not whenever the HUD refreshes. Do not add a parry cue without a real parry event.
-
-## Integrate and listen
-
-Use the project's mixer groups and persistent settings. Verify pause, mute,
-scene changes, interruption, visibility and source cleanup. Audition at gameplay
-distance and with a representative crowd, then check normal device output.
-Preserve the user's mix; do not replay unrelated narration during a focused test.
-
-Deliver an event-to-file manifest, provenance/licences, original and derived
-files, selected states, event anchors, native listening capture and open mix
-decisions. Name which checks were technical and which were listened to.
-
-Example: a robot's walk, swing, metal impact and shutdown. Successful delivery
-keeps the impact conditional on a hit, aligns steps, limits crowd repetition and
-preserves the approved takes. Dependencies: an audio editor or FFmpeg for edits,
-chosen generation/stock tools when requested, and engine access for integration.
-
-## In this repo
-
-Read `docs/asset-conventions.md` first: where files go, how takes are registered in the GDD ledger, which
-tier allows what, and the Godot-side checks. Read the matching guide in `design/style/` before judging any result.
+- An attack has separate sounds: effort, swing, contact, reaction. A cancelled attack plays no contact sound.
+- Play footsteps from planted-foot events, not from a timer.
+- A group command plays one speaker voice. Set a repeat limit per speaker.
+- Join related alerts. Play a match result once, from the result event, not from a HUD refresh.
+- Do not add a cue for an event that the game does not have.
+- Set polyphony and distance limits per event.
+- Check pause, mute, scene change, interruption and player cleanup.
+- A compressed preview is not a master. Do not normalize or replace an accepted original without telling the user.
+- One accepted source can serve several events. Do not copy the file.
+- Technical checks do not judge tone. Sound quality is a human verdict.

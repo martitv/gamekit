@@ -1,6 +1,6 @@
 # gamekit: original plan
 
-Written before the kit was built. Kept for the reasoning; `docs/spikes.md` tracks what is still unproven.
+Written before the kit was built. Kept for the reasoning; `kit-dev/spikes.md` tracks what is still unproven.
 
 Template repo that gets a group of friends, each running Claude Code, from "idea decided today" to a
 playable, well-documented Godot game. Target: ready by December 2026.
@@ -9,7 +9,7 @@ playable, well-documented Godot game. Target: ready by December 2026.
 
 | Topic | Decision |
 | --- | --- |
-| Engine | Godot 4.7, 3D. GDScript first, C# only when needed |
+| Engine | Godot 4.8, 3D. GDScript first, C# only when needed |
 | Team | All devs, each with own Claude Code. Windows mostly, macOS must work |
 | Game concept | Decided in December. Skeleton stays game-agnostic |
 | Packaging | One template repo. Skills/hooks checked in under `.claude/`. No plugin, no desktop app |
@@ -92,7 +92,7 @@ Adopted from Mr. Mak (MIT; check `THIRD_PARTY_NOTICES.md` before copying), plus 
 | Clips into gameplay | `game-animation-integration` |
 | VFX | `game-vfx-workflow` |
 | Audio | `game-audio-workflow` |
-| Proof in engine | `gameplay-visual-review` |
+| Proof in engine | `review-gate` |
 
 Godot adapter (new): capture harness (stills, clips, audio), glb import checks, demo-scene
 scaffold with fly cam and tweak panel, AnimationTree/event wording in place of Unity terms.

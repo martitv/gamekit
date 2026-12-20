@@ -1,67 +1,33 @@
 ---
 name: game-ui-workflow
-description: Design and implement game HUDs, menus, icons and portrait systems from visual proposals through reusable engine assets and input checks. Use when a game interface needs a coherent visual and behavior contract.
+description: "Design and build HUDs, menus, icons and portraits in Godot from mockups on real game captures, with data binding and input checks. Use for any game interface work. Usage: /game-ui-workflow <issue>"
 ---
 
-# Game UI workflow
+Input: the ticket, its tier and `design/style/ui.md`. `gk` = `uv run tools/gk.py`.
 
-Inspect the current game camera, input rules, UI framework and representative
-screens. Reuse the project's selected visual language and framework. Establish
-the information and actions the player needs before generating decorative art.
+## Steps
 
-## Design against real gameplay
+1. List the information and actions the player needs. Do this before art.
+2. Capture the game: `gk capture <scene>`. Use the same capture as the background for each proposal.
+3. Make mockups on the capture. Register them with `gk ref add`. The user accepts one.
+4. Build with Control nodes and one Theme. Define surface, type, spacing and selection values. Keep semantic colours for ownership, health and danger.
+5. Bind values to runtime state. Buttons call existing commands. Show missing data as missing.
+6. Put icons and panel art in `game/assets/ui/` at display size, with a `CREDITS.md` line. Run `gk import`.
+7. Test: hover, pressed, disabled, focus, empty and overflow states. Narrow and wide aspect ratios. Long labels. Keyboard and controller focus. Pause and return. Write GUT tests for the logic. Run `gk test`.
+8. Run `gk capture` and `/review-gate`.
 
-Use a native game capture as the context for a proposal. Keep it intact when
-comparing HUD alternatives, so changing the background cannot disguise contrast
-or obstruction. Define shared surface, type, spacing and selection tokens;
-preserve semantic colours for ownership, health, danger and accepted choices.
+## Output
 
-Separate visual art from live data. Decide which values come from runtime state,
-which actions dispatch existing commands and what remains unimplemented. Show
-unavailable data honestly instead of inventing a currency, timer or gameplay rule.
-Include hover, selected, disabled, empty and overflow states when relevant.
+Issue comment: theme path, asset map, captures, tested interactions, open choices.
 
-Review the actual interface scale and aspect ratios. Corner anchors, minimum
-sizes, long labels and compact rosters should remain usable at a narrow viewport.
-Test the intended selection/grouping rules; unit type and team may be independent
-keys. A combined health display and a range of differing stats are different data.
+## Gotchas
 
-## Prepare reusable assets
-
-Keep approved art and source masters, with stable asset IDs and a manifest of
-source paths/hashes. Export icons at their intended display scale. Check alpha
-edges on light/dark backgrounds, shared optical weight and silhouette readability.
-For stretchable panels, identify border regions explicitly; verify corners at
-several sizes before choosing nine-slicing or another rendering approach.
-
-Static and animated portraits need the same crop and a reliable still fallback.
-Budget concurrent video decoders/render targets, share identical playback when
-appropriate and release hidden views. Portrait art should be data-driven rather
-than adding a new UI branch for each character. Preserve GUIDs and existing
-bindings when updating imported assets.
-
-## Integrate and prove interaction
-
-Use the engine's existing UI tools or an available editor bridge. State the
-required framework/package instead of assuming a particular MCP is installed.
-Keep layout and world-input exclusion in agreement: a click over a panel must
-not also command the world. Verify hover/click, drag, keyboard focus, selection,
-minimap behaviour and pause/return paths that the changed screen owns.
-
-Read current values and cooldowns from their authoritative systems. Avoid
-duplicating combat/production timers in presentation code. Reuse views, bound
-expensive updates and avoid per-frame texture readback for a minimap.
-
-Save the real assets and check them in a fresh engine session. Deliver the theme,
-asset mapping, native captures, tested interactions and open decisions. A browser
-mockup approval is a design decision, not a claim of engine integration.
-
-Example request: "Give the existing HUD a compact unit panel and six matching
-command icons." Success includes consistent icons, real selection data, working
-commands, overflow behaviour and no click-through. Dependencies: the current UI
-sources, game captures and target-engine access for implementation.
-
-## In this repo
-
-Read `docs/asset-conventions.md` first: where files go, how takes are registered in the GDD ledger, which
-tier allows what, and the Godot-side checks. Read the matching guide in `design/style/` before judging any result.
+- An accepted browser mockup is a design decision, not integration.
+- Do not invent a currency, timer or rule to fill a panel.
+- A click on a panel must not reach the world. Set `mouse_filter` to Stop on panels. Read world input in `_unhandled_input`.
+- Read timers and cooldowns from their system. Do not copy them into UI code.
+- Nine-slice panels: check the corners at three sizes.
+- Check icon alpha edges on light and dark backgrounds.
+- Animated portraits: use the same crop as the still, keep a still fallback, limit concurrent players, release hidden views.
+- Do not read back a texture each frame for a minimap.
+- Keep existing UIDs and bindings when you update imported assets.

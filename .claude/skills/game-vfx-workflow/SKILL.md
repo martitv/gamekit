@@ -1,69 +1,35 @@
 ---
 name: game-vfx-workflow
-description: Develop game effects from visual references and motion studies through an engine handoff, with event timing, lifecycle, readability and native review. Use for combat, status, environment or object effects.
+description: "Make game effects from an accepted reference to a Godot particle and shader effect with real event triggers, lifecycle and an OFF/ON capture review. Use for combat, status, environment or object effects. Usage: /game-vfx-workflow <issue>"
 ---
 
-# Game VFX workflow
+Input: the ticket, its tier, the accepted reference and `design/style/vfx.md`. `gk` = `uv run tools/gk.py`.
 
-Start from the effect's gameplay meaning, the actual game camera and an existing
-capture. Inspect the relevant animation, event and visibility code before
-promising a trigger. A diagram can propose appearance; only the engine can prove
-event timing, cleanup and rendering cost.
+## Steps
 
-## Establish a reviewable direction
+1. Read the animation events and gameplay code for the trigger before you promise one.
+2. Describe the effect in layers: purpose, shape, colour, attachment, timing, intensity. Mark each as one-shot or continuous.
+3. If the user needs a direction, make a concept or a code-drawn study. Label each as concept or study. Register it with `gk ref add`.
+4. Write the contract for each layer: see [implementation](references/implementation.md).
+5. Build with GPUParticles3D and shaders in `game/assets/vfx/`. Use generated images only as textures.
+6. Test each case in the implementation table. Use GUT for lifecycle. Run `gk test`.
+7. Capture OFF and ON at gameplay zoom with the same action and camera (`gk capture ... -- --off`).
+8. Measure cost on the target: active emitters, particles, transparent overlap, frame time.
+9. Run `/review-gate`.
 
-Separate a reference board, proposed motion and implemented effects. Preserve
-the user's selected direction and revisions. For a vendor preview, record its
-source and what should be borrowed; viewing it does not supply an asset licence.
-Use the project's approved provider when new concept art is requested. Do not
-generate another batch just to turn a chosen direction into a handoff.
+## Output
 
-Describe the effect in layers: purpose, shape, colour, attachment, timing and
-intensity. Distinguish a continuous state from a one-shot event. A small contact
-burst, a spreading death stain and an ongoing damage fire need separate lifecycles.
-Make attachment space explicit: a hand glow follows a socket, while a released
-trail stays briefly in world space. Changing an emitter must not teleport old
-particles.
+Issue comment: contract per layer, cases tested, measured cost, captures. Label evidence as generated concept, code-drawn study or engine capture.
 
-For an interactive study, expose only useful comparisons: layer isolation,
-normal/slow playback, scale, ground contrast and the relevant interruption.
-Label its timings as illustrative when they are not verified animation markers.
-Keep old versions reachable and use stable option names.
+## Gotchas
 
-## Write the engine contract
-
-Read [the lifecycle and review checklist](references/implementation.md) when
-preparing integration. Record real release/contact markers from the accepted
-animation or gameplay clock. A projectile owns its travel; confirmed contact
-owns its impact. A cancelled windup must not schedule a later hit effect.
-
-Specify where an effect is spawned, who owns it, how it fades and what removes
-it. Include death, cancellation, despawn, scene unload and any game-specific
-visibility/storage transitions. Reset trail history on teleport or reuse.
-For surface effects, use reviewed anchors or validated surface sampling. A
-bounding box alone does not establish a valid wall, roof or ground contact.
-
-Use shared materials and bounded pools where appropriate. Restore only this
-effect's material contribution; preserve team tint, hit flashes and other active
-states. Measure transparent overlap and crowd cost on the actual target. Do not
-add gameplay damage, buffs or balance changes as incidental VFX work.
-
-## Deliver and review
-
-Deliver the selected appearance, motion contract, local source references,
-editable assets and implementation status. Record concept approval, native
-verification and visual acceptance separately. Capture a real OFF/ON comparison
-at normal gameplay zoom using the same action and camera; ensure underlying
-gameplay is unchanged. Add an implemented effect to the project library with
-its trigger, usage and native preview, not a generated illustration.
-
-Example request: "Design a small shield impact that remains readable on pale
-ground, then prepare its integration handoff." Success means a selected direction,
-confirmed-hit trigger, cleanup contract and native review plan. It does not imply
-that a concept preview has already been integrated. Dependencies: the project's
-references and engine access for implementation; generation tools are optional.
-
-## In this repo
-
-Read `docs/asset-conventions.md` first: where files go, how takes are registered in the GDD ledger, which
-tier allows what, and the Godot-side checks. Read the matching guide in `design/style/` before judging any result.
+- Do not make a new batch only to turn a chosen direction into a handoff.
+- A vendor preview is not a licence.
+- A projectile owns its travel. Confirmed contact owns the impact.
+- A cancelled windup plays no hit effect.
+- A hand glow follows a socket. A released trail stays in world space.
+- Reset trails on teleport and on pool reuse. A moved emitter must not drag old particles.
+- Use checked anchors or surface sampling for surface effects. A bounding box is not a surface contact.
+- Restore only this effect's material contribution. Keep team tint and hit flash.
+- Do not change damage, buffs or balance in VFX work.
+- An event counter proves wiring, not look or cost.

@@ -1,14 +1,11 @@
-# Stage 4.5 · Vision-classifier verification — the anti-3/4 retry loop (V3)
+# 08 Strict-front rubric and retry
 
-**Model:** Use the host agent's available image inspection or a configured vision API with verified image-input support. Record the model and method with the verdict. This file supplies the rubric, not a deployed classifier service.
-**Inputs:** the candidate image + the part category (`body-essential | paired | accessory | hair | sheet | multiview-side | multiview-back`)
-**Output:** JSON verdict — `pass | soft_fail | hard_fail` + reason string + per-axis flags.
+- **Reviewer:** Claude's image inspection, or a configured vision API with image input. Record the model and method with the verdict.
+- **Inputs:** the image and its category: `body-essential | paired | accessory | hair | sheet | multiview-side | multiview-back`.
+- **Output:** JSON verdict `pass | soft_fail | hard_fail`, reason, per-check flags.
+- **Skip:** only if the user says "skip verification". Record that in the manifest. Not for video (07).
 
-## Why this stage exists
-
-Image models can drift toward 3/4 hero angles on accessories and small parts even with anti-3/4 prompts. Inspect the generated image before accepting it and record a structured verdict. Keep retries within the approved generation scope; the rubric does not establish API cost or guaranteed accuracy.
-
-## Classifier prompt (strict-front rubric — for Stage 2A and all Stage 4 parts)
+## Front rubric (01a, 02–05)
 
 ```
 You are a strict orthographic-reference verifier for a 3D-modeling pipeline. You receive one rendered image and a category label. Your job is to decide whether the image is STRICT FRONT and usable as an orthographic reference for downstream 3D extraction.
@@ -49,9 +46,9 @@ Reply ONLY with this JSON, no prose, no markdown fence:
 }
 ```
 
-## Classifier prompt (multi-view side rubric — for Stage 5 side outputs)
+## Side rubric (06 side)
 
-Same skeleton, but swap the expected-angle and decision-rule blocks:
+Use the front rubric. Replace the expected angle and the checks:
 
 ```
 EXPECTED ANGLE: strict side / profile (camera at 90° to subject longitudinal axis, viewing left or right side)
@@ -60,11 +57,11 @@ Adjusted checks:
 1. profile_dead_on — Is the camera at 90° (or 270°) to the subject? The subject's body axis should be exactly side-on, one shoulder occluding the other or nearly so.
 2. no_three_quarter_between_front_and_side — Is the image FREE of the 3/4-between-front-and-side drift? (The other common drift mode.)
 3. no_three_quarter_between_side_and_back — Is the image FREE of 3/4-between-side-and-back? (Less common but happens.)
-4. body_pose_matches_front — Does the body hold the same A-pose as the Stage 2A sheet (arms angled ~45°, legs shoulder-width)?
+4. body_pose_matches_front — Does the body hold the same A-pose as the strict-front sheet (arms angled ~45°, legs shoulder-width)?
 5. framing_clean — Same as front rubric.
 ```
 
-## Classifier prompt (multi-view back rubric — for Stage 5 back outputs)
+## Back rubric (06 back)
 
 ```
 EXPECTED ANGLE: strict back (dead away from camera, 180° from front)
@@ -77,9 +74,9 @@ Adjusted checks:
 5. framing_clean — Same.
 ```
 
-## Retry strategy — escalated prompt template
+## Escalated retry prompt
 
-When the classifier returns `hard_fail`, do NOT re-run the original prompt verbatim. Build an escalated prompt that **names the specific failure** and prepends it as a correction. Template:
+On `hard_fail`, do not run the original prompt again unchanged. Put this correction, with the failure, before it:
 
 ```
 [CRITICAL CORRECTION] The previous attempt failed strict-front verification: {{classifier.reason}}.
@@ -94,12 +91,12 @@ Anti-drift reinforcement (mandatory): zero rotation in the horizontal plane. Cam
 
 ## Retry budget
 
-- **Initial attempt** uses the original stage prompt with normal anti-3/4 negatives.
-- **Retry 1** uses the escalated prompt above, same model (Nano Banana Pro for image stages).
-- **Retry 2** uses the escalated prompt + falls back to Nano Banana 2.
-- **After retry 2** still `hard_fail` → stop. Show the user the three attempts plus the classifier reasons. Offer: (a) accept best attempt with warning, (b) provide custom instructions and retry once more, (c) skip this part.
+1. First attempt: the original prompt with its negatives.
+2. Retry 1: escalated prompt, same model.
+3. Retry 2: escalated prompt, Nano Banana 2.
+4. Still `hard_fail`: stop. Show the user the three attempts and reasons. Offer: accept the best with a warning, retry once with the user's instructions, or skip the part.
 
-A `soft_fail` is accepted automatically but logged as `accepted_with_warning` in the manifest with the classifier reason recorded. The user can review the manifest after the run and ask for a regeneration of any `soft_fail` part.
+`soft_fail`: accept, record as `accepted_with_warning` with the reason. The user can ask for a new render later.
 
 ## Manifest entry per part
 
@@ -114,19 +111,7 @@ A `soft_fail` is accepted automatically but logged as `accepted_with_warning` in
   ],
   "final_verdict": "pass",
   "retry_count": 2,
-  "accepted_image": "01_parts/hat_front.png"
+  "accepted_image": ".gk/jobs/fal/<name>/hat_front.png"
 }
 ```
 
-## Cost note
-
-Each verification call is one vision request — small image input, ~200 token JSON output. Budget roughly 1¢–2¢ per check on GPT-4o-mini-vision tier, more on GPT-5 vision. For a typical 10-part run with one verification per part and a ~15% hard-fail rate, expect ~12 vision calls total: cheap compared to a single Nano Banana Pro regeneration.
-
-## When to skip the classifier
-
-- The user explicitly says "skip verification, accept first attempt" — log it in the manifest, ship.
-- Stage 6 (360 videos) — verification is harder on video; do a visual sanity pass instead of automated classifier for now.
-
-## Why GPT-4/5 vision and not Claude vision
-
-Both work. OpenAI vision was chosen as the default for this version because (a) the pipeline already integrates an OpenAI image call at Stage 2B, so an OPENAI_API_KEY is required regardless, and (b) the strict-rubric JSON output mode is well-trodden territory on GPT-4o / GPT-5. If you prefer Anthropic-only, replace the call with claude-opus-4-7 vision and keep the prompt identical — the rubric is portable.

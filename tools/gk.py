@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.10"
-# dependencies = ["markdown>=3.5"]
+# dependencies = ["markdown>=3.5", "pillow>=10.1"]
 # ///
 """gk - the gamekit command line. Run as: uv run tools/gk.py <command>
 
@@ -115,7 +115,18 @@ def find_blender(env: dict[str, str]) -> str | None:
         "C:/Program Files/Blender Foundation/*/blender.exe"])
 
 
+def find_krita(env: dict[str, str]) -> str | None:
+    return find_exe(env, "KRITA", ["krita"], [
+        "C:/Program Files/Krita (x64)/bin/krita.exe",
+        "/Applications/krita.app/Contents/MacOS/krita"])
+
+
 GDAI = GAME / "addons" / "gdai-mcp-plugin-godot"
+
+# Optional Blender MCP (github.com/ahujasid/blender-mcp, GPL-3.0). Pinned: bump all three together.
+BLENDER_MCP_COMMIT = "4cae3ff6fd797c89a04a954a27f837d7dbcebc78"
+BLENDER_MCP_SHA256 = "d3af9b040e480123739e98208411fe4e1f172a8b567f409fbb3b017f002616ad"
+BLENDER_MCP_SERVER = "mcp-for-blender@2.6.7"
 
 
 def project_name() -> str:
@@ -154,7 +165,7 @@ def godot_env() -> dict[str, str]:
 def need_godot() -> str:
     g = find_godot(load_env())
     if not g:
-        sys.exit("Godot not found. Set GODOT=<path to Godot 4.7 executable> in .env (see .env.example).")
+        sys.exit("Godot not found. Set GODOT=<path to Godot 4.8 executable> in .env (see .env.example).")
     return g
 
 
@@ -254,6 +265,19 @@ def into_media(src: Path, sub: str, name: str | None = None) -> str:
     return dest.relative_to(cache).as_posix()
 
 
+def mcp_servers() -> dict:
+    """Servers in the local, untracked .mcp.json."""
+    f = ROOT / ".mcp.json"
+    return json.loads(f.read_text(encoding="utf-8")).get("mcpServers", {}) if f.exists() else {}
+
+
+def set_mcp_server(name: str, server: dict) -> None:
+    f = ROOT / ".mcp.json"
+    cfg = json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
+    cfg.setdefault("mcpServers", {})[name] = server
+    f.write_text(json.dumps(cfg, indent=2) + "\n", encoding="utf-8")
+
+
 # ----------------------------------------------------------------- commands
 
 def cmd_doctor(a: argparse.Namespace) -> int:
@@ -271,7 +295,7 @@ def cmd_doctor(a: argparse.Namespace) -> int:
     ver = ""
     if godot:
         ver = sh([godot, "--version"]).stdout.strip()
-    add("Godot 4.7", bool(godot) and ver.startswith("4.7"), f"{ver} {godot}" if godot else "set GODOT in .env")
+    add("Godot 4.8", bool(godot) and ver.startswith("4.8"), f"{ver} {godot}" if godot else "set GODOT in .env")
     add("GUT addon", (GAME / "addons/gut/plugin.cfg").exists(), "game/addons/gut")
     add("class cache", (GAME / ".godot/global_script_class_cache.cfg").exists(),
         "run: uv run tools/gk.py import", required=False)
@@ -281,6 +305,12 @@ def cmd_doctor(a: argparse.Namespace) -> int:
         if GDAI.exists() else "optional, own licence each: gk gdai install <zip>", required=False)
     blender = find_blender(env)
     add("Blender", bool(blender), blender or "optional: models/animation pipelines", required=False)
+    has_bmcp = "blender" in mcp_servers()
+    add("Blender MCP", has_bmcp, "in .mcp.json, start Blender to connect" if has_bmcp
+        else "optional: gk blender-mcp install", required=False)
+    krita = find_krita(env)
+    add("Krita", bool(krita), krita or "optional: gk markup (falls back to the default image editor)",
+        required=False)
     add("ffmpeg", bool(shutil.which("ffmpeg")), shutil.which("ffmpeg") or "optional: clips and contact sheets",
         required=False)
     remote = env.get("MEDIA_REMOTE", "")
@@ -650,12 +680,9 @@ def cmd_gdai(a: argparse.Namespace) -> int:
     conf = json.loads(conf_file.read_text(encoding="utf-8")) if conf_file.exists() else {}
     conf.update({"GDAI_MCP_SERVER_PORT": str(mcp_port), "GDAI_RUNTIME_SERVER_PORT": str(runtime_port)})
     conf_file.write_text(json.dumps(conf, indent=2), encoding="utf-8")
-    mcp_file = ROOT / ".mcp.json"
-    cfg = json.loads(mcp_file.read_text(encoding="utf-8")) if mcp_file.exists() else {}
-    cfg.setdefault("mcpServers", {})["gdai-mcp"] = {
+    set_mcp_server("gdai-mcp", {
         "command": "uv", "args": ["run", (GDAI / "gdai_mcp_server.py").as_posix()],
-        "env": {"GDAI_MCP_SERVER_PORT": str(gdai_ports()[0])}}
-    mcp_file.write_text(json.dumps(cfg, indent=2) + "\n", encoding="utf-8")
+        "env": {"GDAI_MCP_SERVER_PORT": str(gdai_ports()[0])}})
     print(f"plugin: {GDAI}")
     print("enabled through game/override.cfg, MCP server in .mcp.json (both local, not in git)")
     print(f"ports: {gdai_ports()[0]} (editor), {gdai_ports()[1]} (running game)")
@@ -676,6 +703,117 @@ def cmd_blender(a: argparse.Namespace) -> int:
     lines = [l for l in r.stdout.splitlines() if l.startswith("GK ")]
     print("\n".join(l[3:] for l in lines) if lines else (r.stdout[-2000:] + r.stderr[-2000:]))
     return 0 if lines else 1
+
+
+def open_editor(path: Path, editor: str) -> None:
+    """Open `path` in an image editor and return when the person is done with it."""
+    env = load_env()
+    krita = find_krita(env) if editor in ("krita", "auto") else None
+    if editor == "krita" and not krita:
+        sys.exit("Krita not found. Install it, or set KRITA=<path> in .env, or use --editor default.")
+    system = platform.system()
+    if krita:
+        cmd = [krita, "--nosplash", str(path)]
+    elif system == "Windows" and editor in ("paint", "auto"):
+        cmd = ["mspaint", str(path)]
+    elif system == "Windows":
+        cmd = ["cmd", "/c", "start", "", str(path)]
+    elif system == "Darwin":
+        cmd = ["open", "-W", str(path)]
+    else:
+        cmd = ["xdg-open", str(path)]
+    before = path.stat().st_mtime
+    start = dt.datetime.now()
+    print(f"opened {path} in {Path(cmd[0]).stem}. Draw on it, save (same file, PNG), close the editor.",
+          flush=True)
+    subprocess.run(cmd)
+    if (dt.datetime.now() - start).total_seconds() > 5 or path.stat().st_mtime != before:
+        return
+    # The editor returned at once (handed over to a running instance, or does not block).
+    if sys.stdin.isatty():
+        try:
+            input("Press Enter when the file is saved...")
+            return
+        except EOFError:  # no console (Claude Code's shell): watch the file instead
+            pass
+    print("waiting for the file to be saved...", flush=True)
+    import time
+    while path.stat().st_mtime == before:
+        time.sleep(1)
+    last = path.stat().st_mtime
+    while True:  # wait until saves stop for 5 s
+        time.sleep(5)
+        if path.stat().st_mtime == last:
+            return
+        last = path.stat().st_mtime
+
+
+def cmd_markup(a: argparse.Namespace) -> int:
+    """Let a person draw on an image, then crop out what they marked."""
+    sys.path.insert(0, str(Path(__file__).parent))
+    import markup
+    from PIL import Image
+    if a.diff:
+        if not a.marked:
+            sys.exit("markup --diff needs <original> <marked>")
+        original, marked = Path(a.image), Path(a.marked)
+        for f in (original, marked):
+            if not f.exists():
+                sys.exit(f"No such file: {f}")
+        out = marked.resolve().parent / f"{marked.stem}-markup"
+    else:
+        src = Path(a.image)
+        if not src.exists():
+            sys.exit(f"No such file: {src}")
+        stamp = dt.datetime.now().strftime("%m%d-%H%M%S")
+        out = WORK / "markup" / f"{src.stem}-{stamp}"
+        out.mkdir(parents=True, exist_ok=True)
+        original, marked = out / "original.png", out / "marked.png"
+        Image.open(src).convert("RGB").save(original)
+        shutil.copy(original, marked)
+        open_editor(marked, a.editor)
+    regions = markup.diff(original, marked, out)
+    if not regions:
+        print(f"no marks found ({marked} matches {original})")
+        return 1
+    print(f"overview: {out / 'overview.png'}")
+    for r in regions:
+        x, y, w, h = r["box"]
+        print(f"mark {r['n']}: x={x} y={y} w={w} h={h}  {r['crop']}  (clean: {r['clean'].name})")
+    return 0
+
+
+def cmd_blender_mcp(a: argparse.Namespace) -> int:
+    """Install and enable the optional Blender MCP addon in this person's Blender, and add the server."""
+    blender = find_blender(load_env())
+    if not blender:
+        sys.exit("Blender not found. Set BLENDER=<path> in .env.")
+    import urllib.request
+    url = f"https://raw.githubusercontent.com/ahujasid/blender-mcp/{BLENDER_MCP_COMMIT}/addon.py"
+    dest = WORK / "blender-mcp" / "blender_mcp.py"
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    with urllib.request.urlopen(url, timeout=60) as r:
+        data = r.read()
+    if hashlib.sha256(data).hexdigest() != BLENDER_MCP_SHA256:
+        sys.exit(f"addon.py at {BLENDER_MCP_COMMIT[:8]} does not match the pinned hash. Not installed.")
+    dest.write_bytes(data)
+    expr = ("import bpy, addon_utils\n"
+            f"bpy.ops.preferences.addon_install(filepath={str(dest)!r}, overwrite=True)\n"
+            "bpy.ops.preferences.addon_enable(module='blender_mcp')\n"
+            "bpy.ops.wm.save_userpref()\n"
+            "print('GK enabled' if addon_utils.check('blender_mcp')[1] else 'GK not enabled')\n")
+    r = subprocess.run([blender, "--background", "--python-expr", expr],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if "GK enabled" not in r.stdout:
+        print(r.stdout[-2000:] + r.stderr[-2000:])
+        sys.exit("Blender did not enable the addon (output above).")
+    set_mcp_server("blender", {"command": "uvx", "args": [BLENDER_MCP_SERVER],
+                               "env": {"DISABLE_TELEMETRY": "true"}})
+    print(f"addon: blender_mcp ({BLENDER_MCP_COMMIT[:8]}) installed and enabled in {blender}")
+    print(f"MCP server: blender (uvx {BLENDER_MCP_SERVER}) in .mcp.json (local, not in git)")
+    print("Open Blender: the server starts by itself (N panel > MCP for Blender > Start MCP Server if not).")
+    print("Then restart Claude Code so it picks up .mcp.json.")
+    return 0
 
 
 # ----------------------------------------------------------------- cli
@@ -757,6 +895,15 @@ def main() -> int:
     s.add_argument("script")
     s.add_argument("args", nargs="*")
     s.set_defaults(fn=cmd_blender)
+    s = sub.add_parser("blender-mcp", help="optional Blender MCP: install and enable the addon, add the server")
+    s.add_argument("action", choices=["install"])
+    s.set_defaults(fn=cmd_blender_mcp)
+    s = sub.add_parser("markup", help="draw on an image in Krita/Paint, then crop out the marks")
+    s.add_argument("image", help="image to mark up; with --diff: the original")
+    s.add_argument("marked", nargs="?", help="with --diff: the marked copy")
+    s.add_argument("--diff", action="store_true", help="diff a copy marked elsewhere against the original")
+    s.add_argument("--editor", choices=["auto", "krita", "paint", "default"], default="auto")
+    s.set_defaults(fn=cmd_markup)
 
     argv = sys.argv[1:]
     extra: list[str] = []

@@ -1,38 +1,35 @@
 ---
 name: done
-description: Land a finished task - route the learnings, update the GDD, clean up, merge through a PR once CI is green, close the issue, remove the worktree.
+description: "Land a finished task - put learnings in their home, update the GDD, clean up, merge a PR after green CI, close the issue, remove the worktree. Usage: /done"
 disable-model-invocation: true
 ---
 
-A human typing `/done` is the approval to land. Finishing the work is not, and neither is a passed review gate. One exception: an issue a human labelled `afk` may be landed by the session once its acceptance is objectively met; say so in the close comment. A session never applies `afk` to its own issue. `gk` means `uv run tools/gk.py`.
+`gk` = `uv run tools/gk.py`. A human who types `/done` approves the landing. Finished work or a passed review gate is not approval. Exception: a session may land an issue that a human labelled `afk` when its Acceptance is objectively met. Say so in the close comment. Never apply `afk` to your own issue.
 
-1. **Route the learnings.** Nothing important may live only in the conversation.
-   - A look, sound or feel verdict that will matter again: one line in the matching `design/style/*.md` (`/style-guide`).
-   - A design decision: the GDD section. A new or changed term: `design/ubiquitous-language.md`.
-   - An engine or tooling trap: `docs/godot.md`.
-   - What was tried and rejected: the issue thread.
-   - Remaining work: new issues (`/task`), never a list in a markdown file.
+## Steps
 
-2. **Update the GDD section.** Set `tier:` to what the game now actually has. Advance `status:` to `Implemented` only when the section's whole design is playable, not when one ticket landed.
+1. Put each learning in its home:
+   - look, sound or feel verdict: one line in `design/style/*.md` (`/style-guide`)
+   - design decision: the GDD section. New or changed term: `design/ubiquitous-language.md`
+   - engine or tooling trap: `docs/godot.md`
+   - tried and rejected: the issue thread
+   - remaining work: new issues (`/task`). Never a markdown list.
+2. Update the GDD section. Set `tier:` to what the game has now. Set `status: Implemented` only when the whole section design is playable.
+3. Remove rejected variants, scratch scenes and stray captures. Keep demo scenes that a human used to judge the work. `git status --short` shows nothing unexplained.
+4. Commit on the task branch. Logical commits, imperative subjects. Include `.import` files of kept assets.
+5. `git fetch origin`, then `git merge origin/main`. Resolve each conflict. Do not take one side wholesale.
+6. Run `gk import`, `gk check`, `gk test`. All three must be clean.
+7. If `gk media status` shows unpushed files: `gk media push`, then commit `design/media.jsonl`.
+8. `git push`. `gh pr create --fill --base main --body "Closes #<n>"`. `gh pr checks --watch`. When green: `gh pr merge --squash --delete-branch`.
+9. `gh issue comment <n>`: what landed, the tier, what you rejected and the reason, follow-up issue numbers.
+10. `gh issue edit <n> --remove-label in-progress --remove-label needs-playtest`. The PR closes the issue.
+11. From the main checkout: `gk worktree remove <n> <slug>`, then `git pull`. Remove only this task's worktree and branch.
 
-3. **Clean the tree.** Remove rejected variants, scratch scenes and stray captures. Demo scenes that a human used to judge the work stay. `git status --short` shows nothing unexplained.
+## Output
 
-4. **Commit** on the task branch. Logical commits, imperative subjects, `.import` files included for kept assets.
+Report what landed, what you deleted, follow-up issue numbers. Give `gk gdd open` if the GDD changed.
 
-5. **Sync and verify.** `git fetch origin` and `git merge origin/main` into the task branch; resolve conflicts properly, never by taking one side wholesale. The `.jsonl` ledgers are `merge=union`: both sides' lines survive, which is correct. Then `gk import`, `gk check`, `gk test`. All three must be clean.
+## Gotchas
 
-6. **Share media.** If `gk media status` shows unpushed files: `gk media push`, then commit `design/media.jsonl`.
-
-7. **Land through a PR.** `git push`, then
-   `gh pr create --fill --base main --body "Closes #<n>"`,
-   `gh pr checks --watch`, and when green
-   `gh pr merge --squash --delete-branch`.
-   Red CI: fix it on the branch. Never merge red, never force-push `main`.
-
-8. **Close out.**
-   - `gh issue comment <n>` with: what landed, the tier, what was rejected and why, follow-up issue numbers.
-   - `gh issue edit <n> --remove-label in-progress --remove-label needs-playtest` (the PR closes the issue).
-   - `gk worktree remove <n> <slug>` from the main checkout, then `git pull` there.
-   - Remove only this task's worktree and branch.
-
-9. **Report.** What landed, what was deleted, follow-up issue numbers, and `gk gdd open` if the GDD changed.
+- Red CI: fix it on the branch. Never merge red. Never force-push `main`.
+- `.jsonl` ledgers use `merge=union`. Lines from both sides stay. This is correct.

@@ -7,7 +7,7 @@ How an idea becomes something in the game, and how several people work on it at 
 ```
 idea
   /kickoff            new game: vision, pillars, sections, style direction
-  /grill-with-gdd     one feature: decisions land in design/sections/ and the glossary
+  /grill              one feature: decisions land in design/sections/ and the glossary
   /reference          what it looks, moves and sounds like: accepted references in the GDD
   /to-spec            spec issue (label: spec), with seams and target tier
   /to-tickets         vertical slices (label: ticket), one tier each, with blocking edges
@@ -20,7 +20,8 @@ idea
 
 Too big to hold in one session: `/wayfinder` charts it as a map of decision tickets first.
 A question talking cannot settle: `/prototype`.
-A verdict that will matter again: `/style-guide`.
+A look nobody can put in words: `/reference` makes the images, the person picks or marks them (`gk markup <image>`). Paintover of a greybox capture and top-down plans are in `/reference`.
+A verdict that comes up a second time: `/style-guide`.
 
 ## Where things live
 
@@ -29,7 +30,8 @@ A verdict that will matter again: `/style-guide`.
 | What the game is, and why | `design/` (the GDD) |
 | A thing to do and then finish | A GitHub issue |
 | What was tried and rejected on a task | That issue's comments |
-| A look, sound or feel verdict | `design/style/*.md`, Rulings |
+| A look verdict for one thing | `## Look checklist` in its GDD section |
+| The same verdict a second time | `design/style/*.md`, Patterns |
 | An engine or tooling trap | `docs/godot.md` |
 | An architecture decision not to revisit | `docs/decisions.md` |
 
@@ -62,6 +64,6 @@ For grilling, kickoff and reference picking, one person drives a single Claude C
 ## Humans and agents
 
 - A session finishing work is not approval. It reports ready and stops.
-- Visual and audio work passes `/review-gate` before a human is asked to look.
+- Visual and audio work passes `/review-gate` before a human is asked to look. Above T0, run it as a `/goal` loop (template in the skill): build, fresh reviewer checks the look checklist, verdict, max 3 rounds.
 - Humans judge in a live window (`gk run`), with variants and sliders, not from screenshots.
 - `/done` is typed by a human, except on issues a human labelled `afk`.

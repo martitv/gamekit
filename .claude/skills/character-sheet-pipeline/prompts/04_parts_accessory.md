@@ -1,11 +1,12 @@
-# Stage 4 · Accessories — STRICT FRONT (hat, weapon, backpack, jewelry, cape, props)
+# 04 Accessories: hat, weapon, backpack, jewelry, cape, props
 
-**Model:** Nano Banana Pro
-**Resolution:** 2K
-**Reference:** the Stage 2A strict-front A-pose sheet (always attach)
-**Rule:** even accessories go STRICT FRONT first. NO "3/4 hero angle", NO "presentable showcase shot". Front-facing as the item would sit on the character. Side and back views are generated in Stage 5 (multi-view) ONLY if the user requests.
+- **Model:** Nano Banana Pro.
+- **Resolution:** 2K.
+- **Reference:** the 01a sheet. Always attach.
+- **Rule:** strict front, as the item sits on the front-facing character. No 3/4 hero angle, no showcase shot. Image-to-3D needs a front view.
+- Side and back views: only in 06, if the user asks.
 
-## Per-accessory templates
+## Prompts
 
 ### Hat / Helmet / Headpiece
 ```
@@ -37,23 +38,18 @@ Reference the attached strict-front A-pose character sheet. Render ONLY the {GAR
 Reference the attached strict-front A-pose character sheet. Render ONLY the {JEWELRY_NAME} from the character, isolated on a pure white background. STRICT FRONT VIEW — macro close-up, front face to the camera, no rotation. Neutral flat lighting at 2K. Same metal, same stones, same finish as the sheet.
 ```
 
-## Universal accessory negatives
+## Negatives
 ```
 no three-quarter view, no 3/4 angle, no presentable hero shot, no glamour shot, no character body parts visible, no holding hands, no environment, no background, no shadow on the ground, no dramatic lighting, no different colors, no different materials, no rotated showcase angle
 ```
 
-## Quality checklist per accessory
+## Checklist per accessory
 
-- [ ] STRICT FRONT verified — front face of the item dead-on, no rotation
-- [ ] Isolated — no body parts in the frame
-- [ ] Material and color match the sheet
-- [ ] Scale is readable
-- [ ] All distinctive details visible at front view (side/back details come in Stage 5 if requested)
-- [ ] White background, no shadow gradient
-- [ ] 2K, sharp focus
-- [ ] If model defaults to 3/4 hero shot (very common): retry with explicit anti-3/4 negative
-- [ ] **V3 enforcement:** the output is automatically passed through the vision classifier in Stage 4.5. If verdict is `hard_fail`, the escalated-prompt retry in `prompts/08_3q_classifier.md` is invoked automatically. Do NOT bypass the classifier on accessories — accessories are the highest-drift category in V2 data.
+- [ ] Strict front, no rotation.
+- [ ] Isolated: no body parts in the frame.
+- [ ] Same material and colour as the sheet. Scale readable.
+- [ ] All front details visible.
+- [ ] White background, no shadow gradient, 2K, sharp.
+- [ ] 08 rubric verdict recorded. Do not skip 08 for accessories: they drift most.
 
-## Why STRICT FRONT even for accessories
-
-Older versions of this skill allowed 3/4 angles for accessories on the theory that "the user can re-orient in 3D anyway". This was wrong — it forced the user to manually rotate the reference back to front before feeding it to image-to-3D models, which adds an extra step + degrades reference quality. Strict front is the single consistent baseline. Side and back come from Stage 5 (multi-view) ONLY when the user explicitly asks.
+On a 3/4 hero shot: use the escalated retry in [08](08_3q_classifier.md).

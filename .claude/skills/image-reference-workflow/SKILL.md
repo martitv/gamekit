@@ -1,41 +1,29 @@
 ---
 name: image-reference-workflow
-description: Explore image concepts and make faithful edits of accepted references for 3D or creative production, with explicit model choices and visual review.
+description: "Make image concepts, or faithful edits of an accepted reference image, with an explicit model choice and full-size review. Use for concept art, model sheets and edits of a reference. Usage: /image-reference-workflow <section>"
 ---
 
-# Image references and faithful edits
+Input: the section, `design/style/master.md`, the craft style guide and the ledger (`gk ref list <section>`). `gk` = `uv run tools/gk.py`.
 
-Choose exploration or editing from the user's request. Exploration varies design
-dimensions; editing preserves an accepted asset and changes a named feature.
-Inspect supplied images before choosing the operation. Respect the requested
-provider, model, output count, aspect ratio and intended use.
+## Steps
 
-For fal.ai execution, use the bundled [fal skill](../fal-ai-generation/SKILL.md).
-Another provider can be used when requested; inspect its live model schema.
+1. Decide the mode from the request. Exploration: vary the design. Edit: keep an accepted image and change one named feature.
+2. Use the provider and model the user chose. Else use `fal-ai-generation` model discovery. For another provider, read its live schema.
+3. Exploration: name the dimension each candidate varies (silhouette, construction, proportion or palette). Make 3–4 candidates with stable ids.
+4. Edit: write what stays and the exact change. Use the accepted image as input. For a two-image merge, state the role of each image.
+5. Set the camera for the deliverable. A model sheet needs neutral light and readable parts. For part extraction, use `character-sheet-pipeline`.
+6. Review each output at full size: identity, framing, missing parts, additions, the requested change.
+7. Register each take: `gk ref add <section> <id> <file> --prompt "<prompt>" --provider <p> --model <m> --job <id> --parent <source id>`. Reject with a reason: `gk ref set <section> <id> rejected --reason "<what is wrong>"`.
 
-For concepts, vary silhouette, construction, proportions or palette deliberately.
-Label candidates with stable names and keep each prompt. For an edit, identify
-what remains unchanged and the exact delta. Use the accepted image as input,
-not a reconstruction of it from text. A two-image merge must explain the role
-of each reference. Avoid injecting extra style adjectives that redesign the asset.
+A paintover of an in-game capture is a valid edit source. `/reference` owns that flow.
 
-Choose the camera for the deliverable. A hero concept can use dramatic framing;
-a modeling sheet needs readable parts and neutral light. Do not force the same
-camera on every task. When extraction is requested, use the character-sheet
-module rather than treating a cinematic illustration as a complete parts pack.
+## Output
 
-Keep prompt, endpoint, seed when available, request ID and downloaded outputs
-together. Review identity, framing, missing parts, unintended additions and the
-requested change. Compare at full size. Keep rejected takes with a short reason,
-and preserve the chosen take while making revisions. Present images with direct
-file access and a useful preview, using the recipient's existing report style.
+Ledger entries with prompt, provider, model, job id and parent. Downloads in `.gk/jobs/<provider>/<name>/`.
 
-Example: "Make two observatory robot concepts with different silhouettes."
-After a selection: "Keep B exactly; change only its blue paint to green."
-Expected review: the edit retains B's shape, camera, materials and small details.
-This is an agent workflow, not an automatic quality classifier.
+## Gotchas
 
-## In this repo
-
-Read `docs/asset-conventions.md` first: where files go, how takes are registered in the GDD ledger, which
-tier allows what, and the Godot-side checks. Read the matching guide in `design/style/` before judging any result.
+- Do not rebuild an accepted image from text. Use it as the input.
+- Do not add style adjectives to an edit prompt. They redesign the asset.
+- A revision is a new id: `<id>-v2 --parent <id>`. Keep the chosen take.
+- Record the seed when the endpoint returns one.

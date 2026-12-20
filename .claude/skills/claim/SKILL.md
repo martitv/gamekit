@@ -1,23 +1,29 @@
 ---
 name: claim
-description: Claim GitHub issue <n> - check for collisions with other people's work, create the task branch and worktree, assign, label in-progress, post the claim comment.
+description: "Claim GitHub issue <n> - check for collisions with work in flight, make the task branch and worktree, assign, label in-progress, post the claim comment. Usage: /claim <n>"
 disable-model-invocation: true
 ---
 
-`/claim <n>`. Stop at the first refusal; do not fix it yourself. `gk` means `uv run tools/gk.py`.
+`gk` = `uv run tools/gk.py`. Stop at the first refusal. Do not fix the cause yourself.
 
-1. **Read the issue.** `gh issue view <n> --json number,title,labels,body,assignees,comments`. Restate Goal and Acceptance in one line each. Vague goal, missing acceptance or no tier label: ask before creating anything.
+## Steps
 
-2. **Check what is in flight.** `git fetch --prune`, then `gh issue list --label in-progress --json number,title,labels,assignees`.
-   - **#<n> already on the list?** Assigned to someone else: refuse and name them. Assigned to this user: find the branch (`git branch -a --list "*task/<n>-*"`) and offer to resume it instead of making a second one.
-   - **Anything else sharing an `area:` label, or overlapping in Touches?** Name the issue, the person and the overlap, and ask whether to proceed or partition first (who owns which scenes and files). Two sessions editing one scene or `project.godot` is the collision git will not catch cleanly.
+1. `gh issue view <n> --json number,title,labels,body,assignees,comments`. Restate Goal and Acceptance in one line each. If the goal is vague, Acceptance is missing or there is no tier label, ask before you make anything.
+2. `git fetch --prune`, then `gh issue list --label in-progress --json number,title,labels,assignees`.
+   - #<n> is assigned to another person: refuse and name them.
+   - #<n> is assigned to this user: find the branch (`git branch -a --list "*task/<n>-*"`). Offer to resume it. Do not make a second one.
+   - Another issue shares an `area:` label or overlaps in Touches: name the issue, the person and the overlap. Ask to continue or to partition scenes and files first.
+3. Slug: 2–4 lowercase words from the title. Run `gk worktree add <n> <slug>`. It makes branch `task/<n>-<slug>` on a short sibling path and copies the Godot import cache.
+4. `git -C <worktree> push -u origin task/<n>-<slug>`.
+5. `gh issue edit <n> --add-assignee @me --add-label in-progress`.
+6. `gh issue comment <n> --body "Claimed. branch: task/<n>-<slug>  started: <date>"`.
 
-3. **Create the worktree.** Slug: 2-4 lowercase words from the title. `gk worktree add <n> <slug>` creates branch `task/<n>-<slug>` in a short sibling path and copies the Godot import cache. Then push the branch so others can see it: `git -C <worktree> push -u origin task/<n>-<slug>`.
+## Output
 
-4. **Mark and announce.**
-   - `gh issue edit <n> --add-assignee @me --add-label in-progress`
-   - `gh issue comment <n> --body "Claimed. branch: task/<n>-<slug>  started: <date>"`
+Print the worktree path and branch. Do all work for the issue there.
 
-5. **Hand off.** Print the worktree path and branch. All work for this issue happens there. An agent spawned for it is told that path explicitly; `isolation: "worktree"` would give it a different throwaway branch.
+## Gotchas
 
-Comment on the issue as you go: what was tried, what was rejected and why. Landing is `/done`.
+- Two sessions that edit one scene or `project.godot` make a collision that git does not merge cleanly.
+- Give a spawned agent the worktree path. `isolation: "worktree"` gives it a different throwaway branch.
+- Comment on the issue during the work: what you tried, what you rejected and the reason. Land with `/done`.

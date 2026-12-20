@@ -1,59 +1,31 @@
 ---
 name: game-level-design
-description: Turn a game-level brief or existing scene snapshot into a reviewable spatial plan, then apply approved changes with coordinate, navigation and scene checks. Use for layouts, encounter placement and terrain plans.
+description: "Plan a level as a reviewable top-down map, then build the accepted plan in Godot with scale, navigation and route checks. Use for layouts, encounter placement and terrain. Usage: /game-level-design <section>"
 ---
 
-# Game level design
+Input: the section, the ticket tier and `design/style/environment.md`. `gk` = `uv run tools/gk.py`.
 
-Establish the play goal, scale, camera, movement/navigation limits and existing
-visual setup. Inspect the scene and documented mechanics before proposing
-placements. Reuse approved lighting/material settings when making another level;
-a new layout does not imply permission to redesign the game's presentation.
+## Steps
 
-## Keep source and proposal separate
+1. Get the play goal, camera, character sizes and speeds, and navigation limits from the GDD and code.
+2. Existing level: record a snapshot (scene path, git revision, units, axes, object ids). New level: mark the baseline as a proposal.
+3. Draw a top-down plan as an image. Layers: terrain, passable area, obstacles, cover, objectives, markers. Give the cell size in metres. Give markers stable ids.
+4. Check routes, chokepoint widths, clearances and travel distances against real character sizes and speeds.
+5. Register the plan: `gk ref add <section> <id> <file> --caption "<revision>"`. The user accepts it.
+6. Build to the tier (`docs/tiers.md`). Write a manifest: plan revision, coordinates, scene nodes.
+7. Check in Godot: dimensions, colliders, navigation bake, spawns, camera bounds.
+8. Walk the main routes in a demo scene (`/demo`). Run `gk capture`. Above T0, run `/review-gate`.
 
-For an existing level, capture a read-only source snapshot with scene identity,
-units, origin, axis convention, terrain/navigation data and object IDs. Record
-source hashes or revisions. For a new level, label the baseline as a proposal;
-do not describe a generated map as an engine export.
+## Output
 
-Store edits separately: layer overrides, marker additions/moves/removals and
-design notes. Keep alternate layouts independent. Regeneration must not silently
-replace a user's edited draft. On a changed source, preserve a recovery copy and
-resolve conflicts rather than treating the draft as disposable.
+The plan image and its ledger id, the built scene, the manifest, captures, open choices.
 
-## Make the plan useful for decisions
+## Gotchas
 
-Show terrain, passage, obstacles, cover and objectives as distinct layers.
-Define brush/cell sizes in world units. Visual ground colour is not necessarily
-a navigation blocker; tree cover, water and a road may have different rules.
-Preserve stable marker IDs and distinguish counts, capacity and starting occupants.
-Unchosen prefabs or mechanics remain explicit design intent.
-
-Check main/alternate routes, chokepoint width, clearances, encounter order and
-travel distances against actual character sizes and speeds. A 2D simulation can
-compare strategies only within its documented assumptions. Its result does not
-prove native navigation, combat behaviour or final balance.
-
-## Apply only the approved plan
-
-Export a manifest mapping coordinates, source revision and markers to engine
-assets. Reject stale/conflicting revisions before applying. Confirm the target
-scene and which objects are generated; do not overwrite an unrelated authored
-scene or manual edits as a side effect of a rebuild.
-
-Verify saved terrain dimensions, height/axis conversion, prefab references,
-colliders, navigable paths, spawn locations and camera bounds in the engine.
-Traverse representative routes and test the changed encounter flow. Preserve
-unrelated gameplay values and assets. Deliver the editable plan, applied scene,
-export manifest, native captures and unresolved choices.
-
-Example request: "Plan a small valley with two routes to the objective, then
-apply the chosen version." Success includes a reviewable layout, measured route
-clearance and a verified native path through the saved scene. Dependencies:
-project design rules; an editor bridge/CLI or engine access for scene work.
-
-## In this repo
-
-Read `docs/asset-conventions.md` first: where files go, how takes are registered in the GDD ledger, which
-tier allows what, and the Godot-side checks. Read the matching guide in `design/style/` before judging any result.
+- Keep user edits separate from generated layers. A regeneration must not overwrite a user draft.
+- If the scene changed after the snapshot, reject the plan. Make a new snapshot.
+- A rebuild must not overwrite authored scenes or manual edits.
+- Ground colour is not navigation data. Water, road and tree cover can have different rules.
+- Count, capacity and starting occupants are different values. Keep them apart.
+- A 2D simulation compares routes only under its assumptions. It does not prove navigation, combat or balance.
+- New level: use the accepted lighting and materials. Do not change the look of the game.

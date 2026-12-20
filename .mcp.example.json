@@ -4,6 +4,11 @@
       "type": "http",
       "url": "https://mcp.fal.ai/mcp",
       "headers": { "Authorization": "Bearer ${FAL_KEY}" }
+    },
+    "blender": {
+      "command": "uvx",
+      "args": ["mcp-for-blender@2.6.7"],
+      "env": { "DISABLE_TELEMETRY": "true" }
     }
   }
 }

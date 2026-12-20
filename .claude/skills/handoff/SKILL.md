@@ -1,15 +1,22 @@
 ---
 name: handoff
-description: Compact the current conversation into a handoff document for a fresh agent to pick up.
+description: "Write the current conversation into a handoff document for a fresh agent. Use when a session ends before the work does. Usage: /handoff [next focus]"
 argument-hint: "[what the next session will focus on]"
 disable-model-invocation: true
 ---
 
-Write a handoff document summarising the current conversation so a fresh agent can continue. Save it to `.gk/handoff/<date>-<slug>.md` (gitignored), and post it as a comment on the issue if the work has one. Print the absolute path.
+Arguments, if given, are the next session's focus.
 
-- Do not duplicate what durable artifacts already hold: GDD sections, specs, issues, commits, reference ledgers. Point at them by path, issue number or SHA.
-- State the ticket's tier and what was deliberately left unpolished, so the next session does not "fix" it.
-- List what a human has accepted, what is only agent-verified, and what nobody has looked at.
-- Include a **Suggested skills** section naming the skills the next agent should invoke and when.
-- Redact API keys, tokens and personal data.
-- If arguments were passed, treat them as the next session's focus.
+## Steps
+
+1. Write the document. Include:
+   - pointers to durable artifacts (GDD sections, specs, issues, commits, reference ledgers) by path, issue number or SHA. Do not copy their content.
+   - the ticket's tier and what is rough on purpose, so the next session does not polish it
+   - what a human accepted, what is only agent-verified, what nobody looked at
+   - **Suggested skills**: the skills the next agent runs, and when
+2. Remove API keys, tokens and personal data.
+
+## Output
+
+- `.gk/handoff/<date>-<slug>.md` (gitignored). Print the absolute path.
+- The same text as a comment on the issue, if the work has one.

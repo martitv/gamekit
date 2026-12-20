@@ -1,48 +1,31 @@
 ---
 name: motion-reference-workflow
-description: Prepare and select character motion references, or transfer approved motion to a human reference for a later mocap workflow.
+description: "Make and select a motion reference video for a character action, or transfer accepted motion to a human performer for later mocap. Use when an animation ticket needs a motion reference. Usage: /motion-reference-workflow <section> <action>"
 ---
 
-# Motion references
+Input: the accepted character reference (`gk ref list <section>`). `gk` = `uv run tools/gk.py`.
 
-Resolve whether the user needs a character reference video for authored animation
-or human footage for a later mocap tool. The camera follows that purpose.
-Character-first and human-first are both valid; preserve the user's chosen route.
+## Steps
 
-Establish the opening pose, action, contact point, recovery, duration and camera.
-Use the approved character identity. Before a new video, verify its first-frame
-pose instead of relying on a model to invent the correct start. Keep framing
-stable enough to read the relevant limbs and contacts.
+1. Ask the purpose: a character reference for hand animation, or human footage for later mocap. Keep the user's choice.
+2. Write the shot: start pose, action, contact, recovery, duration, camera. Keep the camera fixed so limbs and contacts show.
+3. Make or confirm the first-frame still before the video job.
+4. Generate with `fal-ai-generation` or `higgsfield-workflow`. State the cost first. Use a small batch.
+5. Inspect each take with `video-watch`. Check contact, support changes, readability, impossible joints, interpenetration, camera motion and the loop seam.
+6. Register each take: `gk ref add <section> <id> <file> --provider <p> --model <m> --job <id> --caption "<problems seen>"`. Reject with a reason.
+7. Write event times in seconds and frames in the section or the issue.
+8. Give the selected take to `blender-game-animation`.
 
-Choose the provider/model from the user's selection or current discovery. Use
-the [fal](../fal-ai-generation/SKILL.md) or
-[Higgsfield](../higgsfield-workflow/SKILL.md) module for execution and recovery.
-The number of candidates comes from the task; do not impose a costly fixed batch.
+## Appearance transfer
 
-Review support changes, strike readability, foot contact, impossible joints,
-interpenetration, unwanted camera motion and loop seams. Keep candidate names
-and decisions stable. Preserve longer source motion when creating a shorter
-gameplay variant, and record event times in seconds as well as frames.
+1. Use the accepted video as the motion source and the accepted image as the appearance source.
+2. Keep camera and timing. Do not make the action again from text.
+3. Check each limb and contact against the source.
+4. Creature to human: write which limb maps to each contact. Reject a take that changes the action.
 
-For an appearance transfer, use the accepted video as motion authority and the
-approved human/reference image for appearance. Preserve camera and timing; do
-not recreate the action from text. Check the transferred limbs and contacts.
-Generated human-looking footage is not itself captured skeleton data. A later
-mocap extraction and its quality checks remain separate work.
+## Gotchas
 
-Keep a small take ledger: source, prompt or edit intent, provider/model, local
-result, observed problems and decision. Distinguish generated, reviewed,
-selected and approved. Carry the selected take's identity into the animation
-handoff. For a creature-to-human transfer, verify which limb represents each
-contact and reject anatomy changes that destroy the original action. Preserve
-the original and any timed trim; do not replace a motion reference with a new
-performance merely because its appearance is cleaner.
-
-Example: a two-second robot walk loop with fixed camera and readable foot
-contacts. A successful clip must loop cleanly and retain the approved robot;
-remote completion alone does not establish those properties.
-
-## In this repo
-
-Read `docs/asset-conventions.md` first: where files go, how takes are registered in the GDD ledger, which
-tier allows what, and the Godot-side checks. Read the matching guide in `design/style/` before judging any result.
+- Generated footage is not mocap data. Mocap extraction is separate work.
+- Keep the original when you trim a shorter gameplay variant.
+- Do not replace an accepted take only because a new take looks cleaner.
+- A finished job does not prove identity or a clean loop. Look at the frames.
