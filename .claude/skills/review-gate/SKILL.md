@@ -1,25 +1,25 @@
 ---
 name: review-gate
-description: Gate for visual and audio tickets. Capture the real game, get a verdict from a fresh reviewer agent, repeat until PASS or 3 FAIL rounds. Use before you report visual or audio work as ready. Usage: /review-gate <issue number>
-argument-hint: <issue number>
+description: "Gate for visual and audio tickets. Capture the real game, get a verdict from a fresh reviewer agent, repeat until PASS or 3 FAIL rounds. Use before you report visual or audio work as ready. Usage: /review-gate <issue number>"
+argument-hint: "<issue number>"
 ---
 
-`gk` = `uv run tools/gk.py`. Work in `.gk/review/<n>/`.
+`gk` = `uv run tools/gk.py`. Work in `.gk/review/<n>/`. Round `<r>` captures go in `.gk/review/<n>/r<r>/`. Do not overwrite an earlier round.
 
 ## Round (max 3)
 
 1. Find `## Look checklist` in the ticket's GDD section. If it is missing, stop. Tell the user to add 3–6 statements with `/reference`.
-2. Write `brief.md`: ticket Acceptance as `A1..`, look checklist as `L1..`, tier definition (`docs/tiers.md`), reference paths (`gk ref list <section>`), `design/style/*.md` rulings. Copy verbatim. Add no implementation notes.
+2. Write `brief.md`: ticket Acceptance as `A1..`, look checklist as `L1..`, tier definition (`docs/tiers.md`), reference paths (`gk ref list <section>`), `design/style/*.md` patterns. Copy verbatim. Add no implementation notes.
 3. Run `gk test`. Print its last line.
-4. Capture the production code path at normal gameplay zoom: `gk capture demo/<scene>.tscn --seconds <s> --out .gk/review/<n>/on`.
-5. If the feature has a toggle, add `--out .gk/review/<n>/off -- --off`. Keep camera, seed, framing and duration the same.
+4. Capture the production code path at normal gameplay zoom: `gk capture demo/<scene>.tscn --seconds <s> --out .gk/review/<n>/r<r>/on`.
+5. If the feature has a toggle, add `--out .gk/review/<n>/r<r>/off -- --off`. Keep camera, seed, framing and duration the same.
 6. Read the stills. Fix an empty, black or wrong capture before the review.
 7. Start a new reviewer with the Agent tool, not a fork. Give it the prompt below.
 8. Print `REVIEW ROUND <r>/3` and the full reviewer block in your reply.
 
 Reviewer prompt:
 
-> Review game work that you did not make. Read `.gk/review/<n>/brief.md`, its reference files, and each image in `on/` and `off/`. Read no other files. Counters and logs do not prove a visual result. Stills do not prove timing: mark timing CANNOT JUDGE. Output only:
+> Review game work that you did not make. Read `.gk/review/<n>/brief.md`, its reference files, and each image in `.gk/review/<n>/r<r>/on/` and `.gk/review/<n>/r<r>/off/`. Read no other files. Counters and logs do not prove a visual result. Stills do not prove timing: mark timing CANNOT JUDGE. Output only:
 >
 > ```
 > CHECK <id>: PASS|FAIL|CANNOT JUDGE — <still file> — <what is seen>

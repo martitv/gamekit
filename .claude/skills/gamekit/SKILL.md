@@ -1,7 +1,7 @@
 ---
 name: gamekit
-description: Get a person and their machine ready to work on a gamekit game - start a new game in an empty folder, or onboard someone who just cloned an existing game. Checks every tool, path, key and setting, and offers to fix whatever is missing. Use when someone says set me up, init this folder with gamekit, is everything in place, or runs into a missing-tool error.
-argument-hint: [the game idea, when starting a new game]
+description: "Get a person and their machine ready to work on a gamekit game - start a new game in an empty folder, or onboard someone who just cloned an existing game. Checks every tool, path, key and setting, and offers to fix whatever is missing. Use when someone says set me up, init this folder with gamekit, is everything in place, or runs into a missing-tool error."
+argument-hint: "[the game idea, when starting a new game]"
 ---
 
 One entry point for "make this work on my machine". Check everything, report it as a short list, and offer to fix each gap. Never install software, create a repo or write keys without a yes. `gk` means `uv run tools/gk.py`.
@@ -46,11 +46,13 @@ Then offer to fix, one yes per group:
   | Blender (optional) | `BlenderFoundation.Blender` | `--cask blender` |
   | ffmpeg (optional) | `Gyan.FFmpeg` | `ffmpeg` |
   | rclone (optional) | `Rclone.Rclone` | `rclone` |
+  | Krita (optional, `gk markup`) | `KDE.Krita` | `--cask krita` |
 
   A freshly installed tool is often not on PATH until a new terminal is opened; say so rather than reporting it missing again. `gh auth login` is interactive: ask the person to run it themselves (`! gh auth login`).
 - **Godot not found or wrong version.** Look for it (`where godot` / `which godot`, Downloads, Desktop, Program Files, `/Applications`). Found: write `GODOT=<path>` into `.env`. Not found: offer the install above, or ask for the path. The project needs 4.8; a different minor version is a required-item failure, not a warning.
 - **API keys** (`FAL_KEY`, `TRIPO_API_KEY`, `ELEVENLABS_API_KEY`). All optional. Say what each unlocks and ask whether they have one. Have them paste it into `.env` themselves; do not ask for a key in chat and never print one.
 - **Editor plugin** (optional, own licence per person): if they have the GDAI MCP zip, `gk gdai install <zip>`. Do not suggest buying it.
+- **Blender MCP** (optional, needs Blender): `gk blender-mcp install`. Then the person opens Blender (N panel, "MCP for Blender" tab, Start MCP Server if it does not start) and restarts Claude Code.
 
 Optional items they decline are fine. Say what will not work without each and move on.
 

@@ -1,50 +1,26 @@
-# Connect fal.ai in another project
+# Setup
 
-Copy the complete `fal-ai-generation` folder into that project's Claude or Codex
-skill directory. Keep one canonical copy if both agents use it. No Mr. Mak
-repository, original account or private project folder is required.
+## Key
 
-## Account and MCP
+1. Make your own API key in the [fal dashboard](https://fal.ai/dashboard/keys). Use the API scope.
+2. Put `FAL_KEY=<key>` in the repo's `.env` (git-ignored). The helper also reads legacy `FALAI_KEY`.
 
-Create your own API key in the [fal dashboard](https://fal.ai/dashboard/keys).
-Use the inference/API scope unless your task needs account administration.
-Connect a Streamable HTTP MCP server at `https://mcp.fal.ai/mcp`, with an
-`Authorization` header whose value is `Bearer <your key>`.
+## MCP
 
-Use your client's environment/header support so a real key is not committed.
-In this repo, `.mcp.example.json` shows the fal server entry reading `${FAL_KEY}`; copy it into your own
-`.mcp.json` once the variable is set in the environment Claude Code starts from. A standalone terminal must load the
-variable before starting its agent. A root `.env` is not automatically read by
-every MCP client. Merge into an existing config instead of replacing its servers.
+1. Copy the `fal` entry from `.mcp.example.json` into your `.mcp.json`. It reads `${FAL_KEY}`. Merge into existing servers. Do not replace them.
+2. Set `FAL_KEY` in the environment that starts Claude Code. MCP clients do not read `.env`.
+3. Start a new session. Check that tools such as `get_model_schema` are listed. A config file does not prove a live connection.
 
-Do not confuse `https://docs.fal.ai/mcp`, a documentation connection, with the
-generation MCP. Client support changes; follow the current
-[official connection guide](https://fal.ai/docs/documentation/setting-up/mcp).
-Confirm tools such as `get_model_schema` in the intended agent session. A config
-file alone does not prove a live connection. Listing tools or reading a schema
-does not require creating an image.
+Endpoint: Streamable HTTP, `https://mcp.fal.ai/mcp`, header `Authorization: Bearer <key>`. `https://docs.fal.ai/mcp` is a docs server, not the generation server.
 
-## Optional Python helper
-
-Use Python 3.10+ and install the small dependency file from this skill directory:
+## Helper
 
 ```text
-python -m pip install -r scripts/requirements.txt
-python scripts/fal_job.py --help
+uv run --with-requirements .claude/skills/fal-ai-generation/scripts/requirements.txt .claude/skills/fal-ai-generation/scripts/fal_job.py --help
 ```
 
-Set `FAL_KEY` in the environment or in your project's ignored `.env`. The helper
-also understands legacy `FALAI_KEY` and Mr. Mak's scoped MCP Bearer variable.
-Choose a file explicitly with `--env /path/to/project/.env`; otherwise only the
-current working directory's `.env` is considered. Credentials are never printed.
+Commands: `submit --endpoint --input --out [--dry-run]`, `status --job`, `result --job`, `upload --file --out`. `--env <file>` picks the `.env`; else only the current folder's `.env` is read.
 
-```text
-python scripts/fal_job.py submit --endpoint fal-ai/nano-banana-pro --input examples/concept.json --out output/concept --dry-run
-```
+`submit --dry-run` does not import the SDK, upload, contact fal or spend credits. A real `submit` spends credits.
 
-The dry run does not import the SDK, upload files, contact fal or create a paid
-job. An actual `submit` uses account credits. The examples do not include keys.
-
-Keep job receipts, reference uploads and generated media in the recipient's own
-task directory. When sharing the skill again, share its clean source folder,
-not a working directory containing `.env` or private receipts.
+Put receipts, uploads and downloads in `.gk/jobs/fal/<name>/`.

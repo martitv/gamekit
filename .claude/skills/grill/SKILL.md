@@ -1,44 +1,51 @@
 ---
 name: grill
-description: Grill the user about a plan or design until shared understanding, one round of questions at a time. Default mode lands decisions in the GDD and glossary; the front door for feature work, run before /to-spec. `--no-gdd` is stateless (tooling, workflow, one-off decisions). Use when the user wants to stress-test a plan or design, or says "grill me".
+description: "Question the user about a plan or design in rounds until you share one understanding. Default writes decisions to the GDD and glossary; --no-gdd writes nothing. Use before /to-spec, or on \"grill me\". Usage: /grill [--no-gdd] <topic>"
 argument-hint: "[--no-gdd] <topic>"
 ---
 
-Map the plan as a **design tree**: each decision branches into the decisions that depend on it.
+Map the plan as a design tree: each decision branches into its dependent decisions.
 
-## Modes
-
-- **Default (GDD):** decisions land in `design/` as they are made.
-- **`--no-gdd`:** no glossary or GDD edits. For tooling, workflow and one-off decisions.
+| Mode | Writes |
+| --- | --- |
+| default | Decisions to `design/` when made |
+| `--no-gdd` | Nothing. For tooling, workflow and one-off decisions |
 
 Too big for one session: stop and suggest `/wayfinder`.
 
+## GDD mode: before round 1
+
+Read `design/GDD.md`, `design/ubiquitous-language.md` and the sections the topic touches. No section: make one from `design/sections/_template.md`, status `Idea`.
+
 ## Rounds
 
-The **frontier** is every decision whose prerequisites are settled. A question that depends on another open question waits for a later round.
+The frontier is each decision whose prerequisites are settled.
 
-1. Ask the whole frontier at once: numbered questions, each with your recommended answer. Plain text, never the AskUserQuestion tool.
-2. Collect until the round closes. The user may answer in any order, across messages. After each message reply only with a one-line interpretation per answer and the open numbers ("Still open: 3, 5"). No follow-ups, no acting on answers yet.
-3. An answer may moot or reshape an open question: say so and drop or restate it. A parked question counts as closed.
-4. When every question is answered, mooted or parked, process the answers, recompute the frontier, ask the next round.
+1. Ask the full frontier as numbered questions, each with your recommended answer. Plain text, not the AskUserQuestion tool.
+2. Collect answers in any order, across messages. After each message, reply only with a one-line reading per answer and the open numbers ("Still open: 3, 5"). Do not act yet.
+3. An answer can make an open question moot or change it. Say so; drop or restate it. A parked question is closed.
+4. All questions answered, moot or parked: process the answers, find the new frontier, ask the next round.
 
 ## Rules
 
-- **Facts vs decisions.** Facts in the code, GDD or glossary are yours to find; never ask them. Decisions are the user's; never answer one for them, even when another skill runs this one.
-- Done when the frontier is empty and the user confirms shared understanding. Do not enact the plan before that.
+- Find facts in the code, GDD and glossary yourself. Do not ask them.
+- Decisions belong to the user. Never answer one for them, also when another skill runs this one.
+- Do not start the plan before the gate.
 
-## GDD mode
+GDD mode also:
 
-Before the first question: read `design/GDD.md`, `design/ubiquitous-language.md` and the sections the topic touches. No section yet: create it from `design/sections/_template.md` with status `Idea`. Use canonical terms.
-
-During the session:
-
-- Call out decisions that fight a pillar in `design/GDD.md`.
-- Question terms used differently from the glossary; propose precise terms and confirm them.
+- Name decisions that conflict with a pillar.
+- Question terms that differ from the glossary. Propose and confirm exact terms.
 - Test boundaries with concrete play moments.
-- Surface contradictions between GDD and code.
-- Ask what it looks, sounds and feels like, and for an example. "Like X in game Y" becomes `uv run tools/gk.py ref add <section> <id> <url> --caption "..."`. Note where a `/reference` pass is needed.
-- Ask whether it is feel-critical. Only mechanics the game dies without get `feel_critical: true`.
-- Update the glossary and section file when each decision resolves. Advance the section `status` when it earns it.
+- Name contradictions between GDD and code.
+- Ask what it looks, sounds and feels like, with an example. "Like X in game Y" becomes `uv run tools/gk.py ref add <section> <id> <url> --caption "..."`. Note where `/reference` is needed.
+- Ask if it is feel-critical. Only mechanics the game needs to live get `feel_critical: true`.
+- Update glossary and section file as each decision closes. Advance section `status` when it qualifies.
 
-When done: `/to-spec` in the same context, or `/reference` first if the feature is visual and has no accepted reference.
+## Gate
+
+The frontier is empty and the user confirms shared understanding.
+
+## Output
+
+Next: `/to-spec` in the same context. If the feature is visual with no accepted reference, `/reference` first.

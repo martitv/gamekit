@@ -1,41 +1,30 @@
 ---
 name: materials-to-game
-description: Create or apply material maps and bake a textured high-poly mesh onto a game mesh, with channel, UV and export checks.
+description: "Make or apply PBR material maps, or bake a textured high-poly mesh onto a game mesh, with channel, UV and export checks. Use for material generation, retexture and high-to-low optimization. Usage: /materials-to-game <section> <asset>"
 ---
 
-# Materials and game bake-down
+Input: the asset, its tier and role, `design/style/master.md`. `gk` = `uv run tools/gk.py`.
 
-Identify the requested operation: generate material maps, retexture an existing
-mesh, or optimize a textured high-poly for a game. These are different tasks.
-Keep supplied geometry when only a material change was requested.
+## Steps
 
-For fal material generation, discover the current Patina/material endpoint and
-read its schema using the [fal module](../fal-ai-generation/SKILL.md). The chosen
-material should be evaluated on the intended surface, not only as a preview tile.
-For mesh retexturing, inspect the chosen service's geometry/UV inputs separately.
+1. Decide the operation: generate material maps, retexture a mesh, or bake high to low. If only the material changes, keep the geometry.
+2. Material maps: use `fal-ai/patina/material` through `fal-ai-generation`. Read its schema first. Test the material on the target surface in a demo scene, not only as a tile.
+3. Retexture: read the input schema of the chosen service for geometry and UV inputs.
+4. High to low:
+   1. Keep the textured high-poly source in `design/media/sources/<section>/`.
+   2. Set the triangle budget from role, silhouette and camera distance.
+   3. Decimate or retopologize into a separate low-poly mesh. Check thin parts, hard edges and silhouette.
+   4. Unwrap. Check texel density, seams, overlap and padding.
+   5. Bake. Check cage or ray distance, transforms and selected-to-active direction.
+   6. Export glb with its maps.
+5. Reimport from another folder. Check material links, scale, silhouette and texture size. Run `gk blender inspect -- <file.glb>`.
+6. Put the result in `game/assets/models/` and `game/assets/textures/` with a `CREDITS.md` line. Run `gk import`. Look at it in a demo scene at gameplay distance.
 
-For a high-to-low workflow:
+## Gotchas
 
-1. Preserve the textured high-poly source. Choose the target budget from the
-   asset's role, silhouette, camera distance and engine constraints.
-2. Decimate or retopologize into a separate low-poly. Inspect thin parts, hard
-   edges and the silhouette. A fixed face count is not suitable for every asset.
-3. Unwrap the low-poly, check texel density, seams, overlap and padding.
-4. Bake the required detail from source to target. Verify cage/ray distance,
-   transforms and selected-to-active direction before trusting the bake.
-5. Identify base color, normal, roughness, metalness and any packed channels.
-   Color maps and data maps need appropriate color-space settings. Check normal
-   orientation in the target renderer; keep packed-channel conventions explicit.
-6. Export the low-poly with its maps. Reimport from another directory and check
-   material links, scale, silhouette and texture resolution.
-
-Example: a textured brass prop reduced for a distant game camera. Acceptance
-requires the same readable silhouette and a clean material at the gameplay
-distance; a smaller file alone is not sufficient. Preserve the source mesh.
-Dependencies: Blender or the chosen bake tool, supplied geometry/materials,
-and a provider account only for a requested remote generation.
-
-## In this repo
-
-Read `docs/asset-conventions.md` first: where files go, how takes are registered in the GDD ledger, which
-tier allows what, and the Godot-side checks. Read the matching guide in `design/style/` before judging any result.
+- `fal-ai/patina/material` is text to maps (`prompt`, `maps`, `image_size`, `tiling_mode`, `output_format`). `fal-ai/patina` processes an image. They are different endpoints.
+- Base colour is sRGB. Normal, roughness, metallic and AO are linear.
+- Normal maps are OpenGL style (Y+). Flip green for DirectX sources.
+- glTF packs roughness in G and metallic in B. Godot ORM packs AO in R, roughness in G, metallic in B.
+- Textures are power-of-two.
+- A smaller file does not prove a usable asset. Compare the silhouette at gameplay distance.

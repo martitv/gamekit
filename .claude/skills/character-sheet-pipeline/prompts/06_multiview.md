@@ -1,30 +1,25 @@
-# Stage 5 · Multi-view per part — SIDE and BACK views (gate-controlled)
+# 06 Side and back views per part
 
-**Model:** Nano Banana Pro (same as Stages 2A + 4 — consistency wins)
-**Resolution:** 2K
-**Reference:** the Stage 2A strict-front A-pose sheet + the matching part's strict-front extract from Stage 4 (attach both)
-**Rule:** these are STRICT ORTHOGRAPHIC side and back views. NO 3/4 here either. Side = exactly 90° rotated profile. Back = exactly 180° dead-back. The character / part must hold A-pose throughout.
+- **Model:** Nano Banana Pro (same as 01a and 02–05).
+- **Resolution:** 2K.
+- **Reference:** the 01a sheet and the part's front extract. Attach both.
+- **Rule:** strict orthographic. Side = exactly 90° profile. Back = exactly 180°. No 3/4. Character parts keep the A-pose.
 
-## Gate 2 default proposal
+## Gate
 
-Before generating any multi-view, propose this default to the user:
+Before any render, state the render count and cost, then propose:
 
-> **Default multi-view set:** body-essential parts (torso, legs, arms, head) + hair → side + back views for each.
+> **Default set:** torso, legs, arms, head and hair, side and back views.
 >
-> **Tell me:**
-> - "default" — accept the default set
-> - "add: [parts]" — also generate multi-view for these accessories
-> - "remove: [parts]" — skip multi-view for these
-> - "skip all" — don't generate any multi-view
-> - "side only" — generate side views only, skip back views
+> - "default": accept the default set
+> - "add: [parts]": also do these accessories
+> - "remove: [parts]": skip these
+> - "skip all": no side or back views
+> - "side only": side views only
 
-Wait for explicit user response before continuing.
+Wait for the user's answer.
 
-## Why gate this
-
-Multi-view doubles or triples the render count vs Stage 4. For a character with 9 parts at front + multi-view on 5 of them (body parts) at side + back = 9 front + 10 multi-view = 19 renders. Each costs credits. User needs to consent to that volume.
-
-## Per-part prompt templates
+## Prompts
 
 ### Body part — side view (90° profile)
 ```
@@ -61,16 +56,17 @@ Reference the attached strict-front A-pose character sheet and the front-facing 
 Reference the attached strict-front A-pose character sheet and the front-facing {ACCESSORY_NAME} extract. Render the same {ACCESSORY_NAME} from STRICT BACK — exactly 180° rotation, camera sees the back face dead-on. NO 3/4. White background, neutral flat lighting at 2K.
 ```
 
-## Universal multi-view negatives
+## Negatives
 ```
 no three-quarter view, no 3/4 angle, no 45° angle, no rotated showcase, no perspective distortion, no foreshortening, no different pose, no broken A-pose, no different materials, no different color, no environment, no background, no shadow, no dramatic lighting, no presentable hero angle
 ```
 
-## Quality checklist per multi-view render
+## Checklist per render
 
-- [ ] Side view = exact 90° profile (not 80°, not 100°, not 3/4)
-- [ ] Back view = exact 180° (not "back 3/4")
-- [ ] A-pose held (for character parts)
-- [ ] Same character / proportions / materials as the strict-front extract
-- [ ] White background, flat lighting, 2K
-- [ ] If model defaults to 3/4: retry with stronger STRICT PROFILE / STRICT BACK anchor
+- [ ] Side = exact 90° profile. Back = exact 180°, not back 3/4.
+- [ ] A-pose kept (character parts).
+- [ ] Same proportions and materials as the front extract.
+- [ ] White background, flat light, 2K.
+- [ ] 08 side or back rubric verdict recorded.
+
+On a 3/4 result: retry with stronger STRICT PROFILE or STRICT BACK text.

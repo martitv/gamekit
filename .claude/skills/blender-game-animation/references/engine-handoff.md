@@ -1,43 +1,23 @@
-# Export and integration checks
+# Export checks
 
-## Preserve the authoring source
+## Reimport
 
-Normalize or prune weights on a runtime copy according to the target's influence
-limit. Do not silently alter approved source skinning to satisfy an export test.
-Inspect deformed surfaces between keys: wrists above the floor do not prove that
-forearms clear the torso, and a valid rest mesh does not prove a valid animation.
+1. Copy the full delivery to a new folder. Use relative texture paths and one texture set.
+2. Reimport into a clean scene.
+3. Check bone count, skin, textures, clip durations and sampled poses. Compare in one coordinate space, with a stated tolerance.
+4. Check each clip on the real model: first frame, contacts, loop seam.
+5. Check a permanent mesh edit across every affected Action, not one pose.
 
-If an editable pose view is requested, use real rig controls and save the chosen
-reference locally. Keep this view independent of approved Actions and restore
-ordinary playback when leaving it. Avoid automatic handlers that overwrite the
-user's pose or repeatedly change the scene range.
+## Gotchas
 
-## Verify independent clip files
-
-When the model and animation files are separate, verify that their skeletons
-share the same bind basis. A clip exported from a posed rig can import without
-errors yet drive the model incorrectly. Compare evaluated poses on the actual
-model, including the first frame and contacts. If the exporter requires bind
-geometry, include the same skinned bind mesh in each clip file; consume those
-files as animation sources in the engine while keeping one runtime model.
-
-Use relative texture paths and one documented texture set. Copy the entire
-delivery to a fresh directory before reimporting, so tests cannot accidentally
-resolve missing files from the author's original machine.
-
-Record source and export frame ranges, fps, sample count, duration, looping,
-root displacement, bone mapping and event markers. Do not infer sample count
-from a rounded duration. Compare source and reimported geometry in the same
-space with a tolerance appropriate to the target scale; document the tolerance.
-
-## Hand over runtime transitions
-
-Keep navigation heading, clip yaw and model-forward correction separate to
-avoid applying the same rotation twice. A turn exit should match the last
-evaluated pose and contact phase, including a turn interrupted midway. Do not
-assume every turn reaches its final sample or every Walk can restart at frame
-zero. Use the receiving project's locomotion system and anatomy mapping.
-
-Send this manifest and evidence to `game-animation-integration`. Preserve the
-project's actual rotation rates, event times and control rules; record unknown
-values as unresolved instead of inventing universal defaults.
+- Do not let a handler change the scene range or pose while the user poses.
+- Look at contact on the deformed sole geometry, not on the bones.
+- Motion from a single camera is inferred, not measured mocap.
+- Normalize and prune weights on the runtime copy. Do not change accepted source skinning to pass an export test. Respect the engine influence limit.
+- A vertex-index comparison fails after a valid export (UV and normal seam duplicates). Compare sampled poses.
+- A valid rest mesh does not prove a valid animation. Look at deformed surfaces between keys.
+- Separate model and clip files must share one bind basis. A clip from a posed rig imports with no error and drives the model wrong. If the exporter needs bind geometry, put the same skinned bind mesh in each clip file. Use one runtime model.
+- Do not calculate sample count from a rounded duration. Record frame range, fps and sample count.
+- Keep navigation heading, clip yaw and model-forward correction separate. One rotation applied twice gives a false turn.
+- A turn exit must match the last evaluated pose and contact phase, also for a turn interrupted midway. Do not assume every Walk can start at frame zero.
+- Pose view for the user: use real rig controls. Keep it separate from accepted Actions. Restore normal playback when you leave it.

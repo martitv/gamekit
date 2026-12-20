@@ -4,14 +4,13 @@ title: Environment and levels
 
 ## Direction
 
-The look we are going for, in a paragraph. Point at accepted references rather than adjectives.
+Max 5 lines. Point at accepted references (`gk ref list style-environment`).
 
 ## Conventions
 
-Concrete, checkable rules (palette, scale, timing, naming, formats).
+Fixed numbers and formats (palette, scale, timing ranges, naming). Edit in place.
 
-## Rulings
+## Patterns
 
-One line per verdict that will matter again. Newest last. Format:
-`- <rule> (<who>, YYYY-MM-DD, #issue)`
-
+A verdict that came up a second time. One line each, newest last. `/style-guide` adds them.
+`- <pattern> (<who>, YYYY-MM-DD, #issue)`

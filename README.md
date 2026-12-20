@@ -27,9 +27,11 @@ It checks your machine the same way, offers to fix what is missing, pulls the sh
 | See what to work on and who is on what | `/board` |
 | Design a feature | `/grill` |
 | Find the look or sound of something | `/reference <section> <thing>` |
+| Show Claude what you mean on an image | `uv run tools/gk.py markup <image>`: circle it in Krita, save, close |
 | Turn a design into work | `/to-spec`, then `/to-tickets` |
 | Pick up a ticket | `/claim <n>`, then `/implement <n>` |
 | Judge something live, compare variants, tune values | `/demo` |
+| Build and self-review until a fresh reviewer passes it | `/goal` with the template in `/review-gate` |
 | Land it | `/done` |
 | Write down a quick task | `/task "..."` |
 
@@ -45,6 +47,10 @@ It checks your machine the same way, offers to fix what is missing, pulls the sh
 ## Godot editor MCP (optional)
 
 If you own the [GDAI MCP](https://gdaimcp.com) plugin, `uv run tools/gk.py gdai install <zip>` sets it up for you only: the plugin, its config and `.mcp.json` stay out of git, so teammates without it are unaffected. Open the editor with `uv run tools/gk.py editor`. It lets Claude play the game, press inputs and inspect the live scene. Nothing in the kit requires it.
+
+## Blender MCP (optional)
+
+`uv run tools/gk.py blender-mcp install` installs and enables the [Blender MCP](https://github.com/ahujasid/blender-mcp) addon (GPL-3.0) in your Blender and adds the server to your local `.mcp.json`. Open Blender (the server starts by itself; N panel, "MCP for Blender" tab), then restart Claude Code. Claude can then see and edit the open Blender scene.
 
 ## GDD media
 

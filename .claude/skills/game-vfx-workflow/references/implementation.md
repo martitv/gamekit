@@ -1,30 +1,26 @@
-# Implementation and native review
+# VFX implementation
 
-For each layer, record a stable ID, trigger/state owner, recipient, local or
-world space, begin/hold/end conditions, scale basis, visibility rule and resource
-owner. Keep unknown tuning values explicit rather than filling them from a demo.
+## Contract per layer
 
-Check the effect against the event that actually happens:
+Write for each layer: stable id, trigger owner, recipient, local or world space, begin, hold and end conditions, scale basis, visibility rule, resource owner, cleanup (death, cancel, despawn, scene unload). Write unknown tuning values as unknown.
 
-| Case | Expected relationship |
+## Cases to test
+
+| Case | Expected result |
 | --- | --- |
-| Windup cancelled | No released projectile or confirmed-hit burst |
-| Release occurs, target moves | Visual travel follows the existing gameplay projectile |
-| Hit confirmed | One impact at the real recipient/contact point |
-| Continuous status refreshes | Existing effect updates; no unintended duplicate stack |
-| Owner dies or disappears | Local emission stops and owned resources finish or release |
-| Teleport or pooled reuse | Previous trail/particles do not bridge to the new position |
-| Surface emitter changes site | New site starts a new lifetime; old smoke remains coherent |
+| Windup cancelled | No projectile, no hit burst |
+| Release, target moves | Visual travel follows the gameplay projectile |
+| Hit confirmed | One impact at the real contact point |
+| Continuous status refreshes | Existing effect updates, no duplicate stack |
+| Owner dies or despawns | Emission stops; owned resources finish or release |
+| Teleport or pool reuse | Old trail and particles do not bridge to the new position |
+| Surface emitter changes site | New site starts a new lifetime; old smoke stays in place |
 
-Inspect bright and dark terrain, the intended lighting, moving targets, selected
-units and a plausible crowd. Readability should come from silhouette, value,
-timing and placement before increasing bloom. Preserve distinct visual priorities
-for idle, movement, anticipation and brief contact.
+## Review set
 
-Measure the affected system: active emitters, particles, material instances,
-transparent overlap, allocations and frame cost as appropriate. A passing event
-counter confirms lifecycle wiring, not visual quality or acceptable performance.
-Record the capture setup and the actual measured scope.
+Bright and dark ground, the intended lighting, moving targets, selected units, a crowd.
 
-Use three explicit evidence labels: generated concept, code-drawn study, native
-engine capture. Keep source/vendor licences with assets that are actually shipped.
+## Gotchas
+
+- Use shared materials and bounded pools.
+- Keep licences only for assets that ship.

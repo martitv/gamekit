@@ -1,11 +1,11 @@
-# Stage 4 · Body-essential parts — STRICT FRONT (torso / legs / arms / head)
+# 02 Body parts: torso, legs, arms, head
 
-**Model:** Nano Banana Pro (same as Stage 2A — consistency wins)
-**Resolution:** 2K
-**Reference:** the Stage 2A strict-front A-pose sheet (always attach)
-**Rule:** the part must be in STRICT FRONT view, matching the A-pose orientation of the sheet exactly. No 3/4. No tilt. No rotation.
+- **Model:** Nano Banana Pro (same as 01a).
+- **Resolution:** 2K.
+- **Reference:** the 01a sheet. Always attach.
+- **Rule:** strict front, same A-pose orientation as the sheet. No 3/4, no tilt, no rotation.
 
-## Per-part prompt templates
+## Prompts
 
 ### Torso
 ```
@@ -27,20 +27,18 @@ Reference the attached strict-front A-pose character sheet. Render ONLY both arm
 Reference the attached strict-front A-pose character sheet. Render ONLY the head and neck of the same character. STRICT FRONT VIEW — face dead-on to the camera, eyes looking directly at the camera, no head tilt, no chin tilt, no 3/4 angle, no profile. Neutral expression (mouth closed, eyes open). Show from the top of the head down to the base of the neck. Hair included as it appears on the sheet. White background, neutral flat lighting. Same face, same proportions, same age, same skin tone, same eye color, same hair color. Sharp focus at 2K. Clean cut at the base of the neck.
 ```
 
-## Universal negatives
+## Negatives
 ```
 no three-quarter view, no 3/4 angle, no rotation, no body twist, no head tilt, no shoulder tilt, no profile view, no back view, no perspective distortion, no foreshortening, no different pose, no different angle, no dramatic lighting, no rim light, no cinematic mood, no DoF blur, no environment, no background, no shadow on the ground, no extra limbs, no costume changes, no presentable hero shot, no glamour shot
 ```
 
-## Quality checklist per part
+## Checklist per part
 
-- [ ] **STRICT FRONT** — verifiable: both sides of the part are equal width / equal angle in the frame
-- [ ] Same A-pose orientation as the Stage 2A sheet (most common failure: model rotates the part)
-- [ ] Cut lines are clean (no half-cut props, no dangling sleeve fragments)
-- [ ] Same material / color / wear as on the sheet
-- [ ] White background, no shadow gradient
-- [ ] 2K resolution
-- [ ] Reference image was actually used (sanity check: does the face/skin/colors match?)
-- [ ] If pose drifts to 3/4: re-prompt with stronger STRICT FRONT anchor + explicit anti-3/4 negative. NEVER ship a drifted part.
-- [ ] If after 3 retries still drifting: escalate to user, offer to skip or accept with warning
-- [ ] **V3:** output is verified by the Stage 4.5 vision classifier before acceptance. Retry logic and escalated-prompt template live in `prompts/08_3q_classifier.md`. Do not ship a part with `hard_fail` verdict.
+- [ ] Strict front: both sides of the part at equal width and angle.
+- [ ] Same A-pose orientation as 01a. Rotation is the most common failure.
+- [ ] Clean cuts. No half-cut props, no loose sleeve parts.
+- [ ] Same material, colour and wear as the sheet. The reference was used.
+- [ ] White background, no shadow gradient, 2K.
+- [ ] 08 rubric verdict recorded. Do not deliver a `hard_fail`.
+
+On drift: follow the retry budget in [08](08_3q_classifier.md). After it, stop and offer the user: skip, or accept with a warning.

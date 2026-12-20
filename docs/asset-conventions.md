@@ -6,7 +6,7 @@ Shared rules for every asset skill (`image-reference-workflow`, `fal-ai-generati
 
 1. **Reference first.** Nothing visual or audible above T0 is built without an accepted reference in the section's ledger (`/reference`).
 2. **Tier decides the effort.** Read `docs/tiers.md`. T0 and T1 use primitives and placeholders; do not generate assets for them.
-3. **Style guide decides the look.** `design/style/master.md` plus the sub-guide for the craft, rulings included.
+3. **Style guide decides the look.** `design/style/master.md` plus the sub-guide for the craft, patterns included.
 4. **Engine decides whether it works.** A finished generation job, a nice render or a valid export proves nothing about the game. Check it in a demo scene at gameplay distance (`/demo`), then `/review-gate`.
 
 ## Four separate facts
@@ -25,7 +25,8 @@ Keep these apart in ledgers, reports and comments. Never round one up to the nex
 | What | Where | In git |
 | --- | --- | --- |
 | Job receipts, raw downloads, scratch renders | `.gk/jobs/<provider>/<name>/` | no |
-| Captures from the game | `.gk/captures/`, `.gk/review/<issue>/` | no |
+| Captures from the game | `.gk/captures/`, `.gk/review/<issue>/r<round>/` | no |
+| Markup, paintover and plan scratch | `.gk/markup/`, `.gk/paintover/`, `.gk/plans/` | no |
 | Takes worth showing: concepts, sheets, clips, sound candidates | `design/media/refs/<section>/` via `gk ref add` | no, shared with `gk media push` |
 | Process snapshots | `design/media/devlog/<issue>/` via `gk snapshot` | no, shared the same way |
 | Editable sources: `.blend`, high-poly, layered audio | `design/media/sources/<section>/`, then `gk media push` | no |
@@ -61,4 +62,4 @@ Before an asset counts as in the game:
 
 ## Headless Blender
 
-Blender runs unattended through `gk blender <script> -- <args>` with scripts in `tools/blender/`. Add a script there for any operation worth repeating (decimate, re-origin, export clips) rather than doing it by hand twice. Interactive work through a Blender MCP connection is optional and per person; a skill must not assume it is connected.
+Blender runs unattended through `gk blender <script> -- <args>` with scripts in `tools/blender/`. Add a script there for any operation worth repeating (decimate, re-origin, export clips) rather than doing it by hand twice. Interactive work through the Blender MCP is optional and per person (`gk blender-mcp install`). A skill must not assume it is connected.

@@ -186,7 +186,7 @@ def build(root: Path, cache: Path, use_gh: bool = True) -> Path:
         ("Eyes on the prize", "First accepted reference", len(accepted) >= 1),
         ("Mood board", "10 accepted references", len(accepted) >= 10),
         ("Kill your darlings", "10 rejected takes, each with a reason", len(rejected) >= 10),
-        ("House rules", "5 style rulings recorded", rulings_total >= 5),
+        ("House style", "5 style patterns recorded", rulings_total >= 5),
         ("First playable", "First section Implemented", count["Implemented"] >= 1),
         ("Not just grey", "A section reached T2", any(s["tier"] in ("T2", "T3") for s in sections)),
         ("Paper trail", "10 devlog snapshots", len(devlog) >= 10),
@@ -200,7 +200,8 @@ def build(root: Path, cache: Path, use_gh: bool = True) -> Path:
     cards = ""
     for s in sections:
         acc = [r for r in s["refs"] if r["state"] == "accepted"]
-        thumb = next((media_tag(r, cache) for r in acc if r.get("kind") == "image"), "")
+        thumb = next((media_tag(r, cache) for r in acc
+                      if Path(r.get("file", "")).suffix.lower() in (".png", ".jpg", ".jpeg", ".webp", ".gif")), "")
         cards += (f'<a class="card" href="#s-{s["slug"]}"><div class="thumb">{thumb}</div>'
                   f'<h3>{E(s["title"])}{" &#9889;" if s["feel"] else ""}</h3>'
                   f'<span class="chip st-{s["status"].replace(" ", "")}">{s["status"]}</span> {pips(s["tier"])}'
@@ -209,7 +210,7 @@ def build(root: Path, cache: Path, use_gh: bool = True) -> Path:
     ms = "".join(f'<div class="ms {"got" if ok else ""}"><b>{"&#9733;" if ok else "&#9734;"} {E(name)}</b>'
                  f'<span>{E(desc)}</span></div>' for name, desc, ok in milestones)
     stats = (f'<div class="stats"><div><b>{len(sections)}</b>sections</div><div><b>{len(accepted)}</b>accepted refs</div>'
-             f'<div><b>{len(rejected)}</b>rejected takes</div><div><b>{rulings_total}</b>style rulings</div>'
+             f'<div><b>{len(rejected)}</b>rejected takes</div><div><b>{rulings_total}</b>style patterns</div>'
              f'<div><b>{len(devlog)}</b>snapshots</div><div><b>{len(closed)}</b>issues closed</div></div>')
     funnel = " ".join(f'<span class="chip st-{st.replace(" ", "")}">{count[st]} {st}</span>' for st in STATUS)
     overview = (f'<h1>{E(title)}</h1>{bar(progress, f"game progress {round(progress * 100)}%")}<p>{funnel}</p>{stats}'
@@ -249,7 +250,7 @@ def build(root: Path, cache: Path, use_gh: bool = True) -> Path:
     style_html = "<h1>Style guides</h1>"
     for s in styles:
         gal = "".join(ref_card(r, cache) for r in s["refs"] if r["state"] == "accepted")
-        style_html += (f'<details class="style" open><summary>{E(s["title"])} <span class="meta">{len(s["rulings"])} rulings</span></summary>'
+        style_html += (f'<details class="style" open><summary>{E(s["title"])} <span class="meta">{len(s["rulings"])} patterns</span></summary>'
                        f'<div class="prose">{md(s["body"])}</div>{f"<div class=gallery>{gal}</div>" if gal else ""}</details>')
     pages.append(("style", "Style", style_html))
     pages.append(("devlog", "Devlog", f"<h1>Devlog</h1>{timeline(devlog, cache) if devlog else '<p class=meta>No snapshots yet.</p>'}"))
