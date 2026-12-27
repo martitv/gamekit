@@ -37,7 +37,7 @@ Audio: add the `audio.wav` paths. The reviewer checks presence, length, silence 
 
 - FAIL, round 1–2: fix the FAIL lines. Start the next round.
 - FAIL, round 3: stop. Report the CHECK lines that do not converge.
-- PASS: `gh issue comment <n>` with the block. `gh issue edit <n> --add-label needs-playtest`. Stop.
+- PASS: `gh issue comment <n>` with the block and the `gk run <scene>` line to judge it live (the GDD page makes a button of it). `gh issue edit <n> --add-label needs-playtest`. Stop.
 
 Do not edit the reference, look checklist or Acceptance. PASS means agent-verified, not human-accepted.
 

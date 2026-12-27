@@ -20,6 +20,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 import webbrowser
 import zipfile
 import zlib
@@ -595,6 +596,14 @@ def cmd_ref(a: argparse.Namespace) -> int:
         append_jsonl(ledger, row)
         print(f"{a.id} -> {a.state}")
         return 0
+    if a.action == "tag":
+        missing = [i for i in a.ids if i not in rows]
+        if missing:
+            sys.exit(f"No reference {', '.join(missing)} in {ledger.name}.")
+        for i in a.ids:
+            append_jsonl(ledger, dict(rows[i], entity=a.entity))
+        print(f"{len(a.ids)} reference(s) -> compendium entry '{a.entity}'")
+        return 0
     # add
     row: dict = {"id": a.id, "state": a.state, "kind": a.kind, "by": who(), "at": now()}
     if a.source.startswith(("http://", "https://")):
@@ -609,7 +618,7 @@ def cmd_ref(a: argparse.Namespace) -> int:
             row["kind"] = ("image" if ext in (".png", ".jpg", ".jpeg", ".webp", ".gif") else
                            "video" if ext in (".mp4", ".webm", ".mov") else
                            "audio" if ext in (".wav", ".ogg", ".mp3") else "file")
-    for k in ("caption", "prompt", "provider", "model", "parent", "job"):
+    for k in ("caption", "prompt", "provider", "model", "parent", "job", "entity"):
         if getattr(a, k):
             row[k] = getattr(a, k)
     if a.id in rows:
@@ -630,13 +639,60 @@ def cmd_snapshot(a: argparse.Namespace) -> int:
     return 0
 
 
+def gdd_tabs(url: str) -> int:
+    """How many GDD pages are open. Starts the server, or replaces one that runs old code."""
+    import urllib.request
+
+    def ping() -> dict | None:
+        try:
+            return json.loads(urllib.request.urlopen(url + "api/ping", timeout=1).read())
+        except OSError:
+            return None
+
+    state = ping()
+    if state and "tabs" not in state:
+        print("The running GDD server is an old version that cannot see open pages. Stop gdd_serve.py once, then rerun.")
+    if state and not state.get("stale"):
+        return state.get("tabs", 0)
+    for _ in range(30):  # a stale server shuts itself down after the ping
+        if ping() is None:
+            break
+        time.sleep(0.1)
+    flags = (subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP) if os.name == "nt" else 0
+    subprocess.Popen([sys.executable, str(Path(__file__).parent / "gdd_serve.py")], cwd=ROOT,
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL,
+                     creationflags=flags, start_new_session=os.name != "nt")
+    deadline = time.time() + 5  # a page left open reconnects by itself within a few seconds
+    while time.time() < deadline:
+        state = ping()
+        if state and state.get("tabs", 0) > 0:
+            return state["tabs"]
+        time.sleep(0.2)
+    return 0
+
+
 def cmd_gdd(a: argparse.Namespace) -> int:
     sys.path.insert(0, str(Path(__file__).parent))
     import gdd_site
+    import gdd_serve
+    if a.action == "now":
+        import gdd_now
+        print(gdd_now.as_text(gdd_now.gather(gdd_site.load(ROOT, use_gh=not a.offline))))
+        return 0
+    if a.action == "serve":
+        gdd_site.build(ROOT, media_cache(), use_gh=not a.offline)
+        print(f"GDD page with voting at http://127.0.0.1:{gdd_serve.PORT}/ (Ctrl+C stops)")
+        gdd_serve.main()
+        return 0
     out = gdd_site.build(ROOT, media_cache(), use_gh=not a.offline)
     print(f"built {out}")
     if a.action == "open":
-        webbrowser.open(out.as_uri())
+        url = f"http://127.0.0.1:{gdd_serve.PORT}/"
+        if gdd_tabs(url) > 0:
+            print(f"refreshed the open page at {url}")
+            return 0
+        webbrowser.open(url)
+        print(f"opened {url} (vote on takes in the page; votes go to the reference ledgers)")
     return 0
 
 
@@ -868,6 +924,11 @@ def main() -> int:
     r.add_argument("--kind", default="auto")
     for k in ("caption", "prompt", "provider", "model", "parent", "job"):
         r.add_argument("--" + k)
+    r.add_argument("--entity", help="compendium entry slug (design/compendium/<slug>.md) this reference belongs to")
+    r = rs.add_parser("tag", help="file references under a compendium entry")
+    r.add_argument("section")
+    r.add_argument("entity")
+    r.add_argument("ids", nargs="+")
     r = rs.add_parser("set")
     r.add_argument("section")
     r.add_argument("id")
@@ -884,7 +945,7 @@ def main() -> int:
     s.add_argument("--section")
     s.set_defaults(fn=cmd_snapshot)
     s = sub.add_parser("gdd", help="build (and open) the interactive GDD page")
-    s.add_argument("action", choices=["build", "open"])
+    s.add_argument("action", choices=["build", "open", "serve", "now"], help="now: what waits for a person, is being built and comes next, as text")
     s.add_argument("--offline", action="store_true", help="skip GitHub issue lookup")
     s.set_defaults(fn=cmd_gdd)
     sub.add_parser("editor", help="open the Godot editor on this checkout").set_defaults(fn=cmd_editor)
