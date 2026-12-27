@@ -526,7 +526,8 @@ def build(root: Path, cache: Path, use_gh: bool = True) -> Path:
     nav = "".join(f'<a href="#{pid}" data-tab="{pid}">{label}{f" <em>{waiting}</em>" if pid == "now" and waiting else ""}</a>' for pid, label in tabs)
     find = "".join(f'<option value="{E(h["title"])}" data-to="{pid}">' for h, pid in
                    [(e, f'e-{e["slug"]}') for e in entities] + [(s, f's-{s["slug"]}') for s in sections] + [(s, f'g-{s["slug"]}') for s in styles])
-    fill = {"title": E(title), "css": (PAGE / "page.css").read_text(encoding="utf-8") + gdd_feed.CSS + skin(root, out_dir), "nav": nav, "find": find,
+    where = f"{E(root.name)} · " if (root / ".git").is_file() else ""  # a worktree: say which
+    fill = {"title": E(title), "where": where, "folder": f"<em>{E(root.name)}</em>" if where else "", "css": (PAGE / "page.css").read_text(encoding="utf-8") + gdd_feed.CSS + skin(root, out_dir), "nav": nav, "find": find,
             "look": E(look_src),
             "side": "".join(f'<nav data-tab="{t}">{x}</nav>' for t, x in side.items()),
             "body": "".join(f'<section id="{pid}" data-tab="{tab}">{content}</section>' for pid, tab, content in pages).replace('src="media/', 'src="../media/'),

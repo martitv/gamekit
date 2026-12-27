@@ -490,6 +490,10 @@ def cmd_worktree(a: argparse.Namespace) -> int:
             shutil.copytree(cache, path / "game" / ".godot", dirs_exist_ok=True)
         print(f"worktree: {path}\nbranch:   {branch}")
         return 0
+    sys.path.insert(0, str(Path(__file__).parent))
+    import gdd_serve
+    if gdd_serve.stop(path.resolve()):
+        print("stopped its GDD page")
     r = sh(["git", "worktree", "remove", str(path)] + (["--force"] if a.force else []), cwd=main)
     if r.returncode:
         print(r.stderr.strip())
@@ -639,36 +643,43 @@ def cmd_snapshot(a: argparse.Namespace) -> int:
     return 0
 
 
-def gdd_tabs(url: str) -> int:
-    """How many GDD pages are open. Starts the server, or replaces one that runs old code."""
-    import urllib.request
+def gdd_server() -> tuple[int, int]:
+    """Port of this folder's GDD server and how many pages it has open. Starts it, or replaces one that runs old code."""
+    import gdd_serve
 
-    def ping() -> dict | None:
-        try:
-            return json.loads(urllib.request.urlopen(url + "api/ping", timeout=1).read())
-        except OSError:
-            return None
-
-    state = ping()
-    if state and "tabs" not in state:
-        print("The running GDD server is an old version that cannot see open pages. Stop gdd_serve.py once, then rerun.")
-    if state and not state.get("stale"):
-        return state.get("tabs", 0)
-    for _ in range(30):  # a stale server shuts itself down after the ping
-        if ping() is None:
-            break
-        time.sleep(0.1)
+    is_main = main_checkout().resolve() == ROOT
+    if is_main and gdd_serve.is_old(gdd_serve.PORT):
+        print(f"Port {gdd_serve.PORT} has a GDD server from before each folder had its own. "
+              "It may show another folder: stop that gdd_serve.py, then rerun.")
+    found = gdd_serve.find()
+    if found and not found[1].get("stale"):
+        return found[0], found[1].get("tabs", 0)
+    if found:  # it stops after the ping; the new one takes its port, so an open page finds it again
+        port = found[0]
+        for _ in range(30):
+            if gdd_serve.is_free(port):
+                break
+            time.sleep(0.1)
+        else:
+            sys.exit(f"The old GDD server on port {port} did not stop. Rerun in a moment.")
+    else:
+        port = gdd_serve.free_port(is_main)
     flags = (subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP) if os.name == "nt" else 0
-    subprocess.Popen([sys.executable, str(Path(__file__).parent / "gdd_serve.py")], cwd=ROOT,
+    # Not started in ROOT: Windows cannot remove a worktree that a process has as its folder.
+    subprocess.Popen([sys.executable, str(Path(__file__).resolve().parent / "gdd_serve.py"), str(port)], cwd=main_checkout(),
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL,
                      creationflags=flags, start_new_session=os.name != "nt")
     deadline = time.time() + 5  # a page left open reconnects by itself within a few seconds
+    up = False
     while time.time() < deadline:
-        state = ping()
-        if state and state.get("tabs", 0) > 0:
-            return state["tabs"]
+        state = gdd_serve.ping(port)
+        up = up or gdd_serve.serves(state, ROOT)
+        if up and state and state.get("tabs", 0) > 0:
+            return port, state["tabs"]
         time.sleep(0.2)
-    return 0
+    if not up:
+        sys.exit(f"The GDD server did not start on port {port}. See why: uv run tools/gk.py gdd serve")
+    return port, 0
 
 
 def cmd_gdd(a: argparse.Namespace) -> int:
@@ -681,14 +692,22 @@ def cmd_gdd(a: argparse.Namespace) -> int:
         return 0
     if a.action == "serve":
         gdd_site.build(ROOT, media_cache(), use_gh=not a.offline)
-        print(f"GDD page with voting at http://127.0.0.1:{gdd_serve.PORT}/ (Ctrl+C stops)")
-        gdd_serve.main()
+        found = gdd_serve.find()
+        if found and not found[1].get("stale"):
+            print(f"already served at http://127.0.0.1:{found[0]}/")
+            return 0
+        port = gdd_serve.free_port(main_checkout().resolve() == ROOT)
+        print(f"GDD page with voting at http://127.0.0.1:{port}/ (Ctrl+C stops)")
+        gdd_serve.main(port)
         return 0
     out = gdd_site.build(ROOT, media_cache(), use_gh=not a.offline)
     print(f"built {out}")
     if a.action == "open":
-        url = f"http://127.0.0.1:{gdd_serve.PORT}/"
-        if gdd_tabs(url) > 0:
+        port, tabs = gdd_server()
+        url = f"http://127.0.0.1:{port}/"
+        if main_checkout().resolve() != ROOT:
+            print(f"this is the page of the worktree {ROOT.name}: it shows and votes on this folder's files")
+        if tabs > 0:
             print(f"refreshed the open page at {url}")
             return 0
         webbrowser.open(url)

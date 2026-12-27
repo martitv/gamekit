@@ -40,7 +40,7 @@ Write specs only against `In Design` or `Approved`. An issue links to a section 
 
 ## Page
 
-`gk gdd open` builds the page and serves it on http://127.0.0.1:8765 (`tools/gdd_serve.py`, started in the background). An open page, also in a background tab, reloads itself on every build. `gk gdd open` opens a tab only when none is open, so run it freely. `--offline` uses what GitHub said last. It is generated: do not edit it.
+`gk gdd open` builds the page and serves it on http://127.0.0.1:8765 (`tools/gdd_serve.py`, started in the background). An open page, also in a background tab, reloads itself on every build. `gk gdd open` opens a tab only when none is open, so run it freely. Every checkout has its own page: main on 8765, a worktree on the next free port, named in the browser tab. Votes land in the ledgers of the folder the page belongs to; use the address the command prints. `gk worktree remove` stops the page of that worktree. `--offline` uses what GitHub said last. It is generated: do not edit it.
 
 Each tab answers one question:
 

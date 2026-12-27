@@ -3,19 +3,27 @@
 `gk gdd open` starts it in the background on 127.0.0.1 and opens the page. A vote runs
 `gk ref set <ledger> <id> <state> --reason <text>` and rebuilds the page offline, so the ledger stays
 the only record and a session sees votes with `gk ref list`.
+
+Every checkout has a server of its own, so a page shows, and a vote changes, the files of one folder:
+the main checkout takes port 8765, a task worktree (or another game) the next free one.
 """
 
 from __future__ import annotations
 
 import json
+import os
 import re
+import socket
 import subprocess
 import sys
 import threading
 import time
+import urllib.request
 from functools import partial
+from http.client import HTTPException
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import parse_qs, quote, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 DESIGN = ROOT / "design"
@@ -24,6 +32,7 @@ from gk import media_cache  # noqa: E402
 
 MEDIA = media_cache()  # in the main checkout: a task worktree has no media of its own
 PORT = 8765
+PORTS = range(PORT, PORT + 30)
 STATES = {"candidate", "selected", "accepted", "rejected"}
 SAFE = re.compile(r"^[A-Za-z0-9._-]{1,80}$")
 SITE = DESIGN / ".site" / "index.html"
@@ -39,6 +48,89 @@ def code_version() -> list[int]:
 
 
 STARTED_WITH = code_version()
+
+
+class Server(ThreadingHTTPServer):
+    # On Windows "reuse" lets two servers share one port, and either may answer.
+    allow_reuse_address = os.name != "nt"
+
+
+def ping(port: int, root: Path = ROOT) -> dict | None:
+    """What the server on a port says about itself. A server of `root` that runs old code then stops."""
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/ping?for={quote(str(root))}", timeout=1) as r:
+            state = json.loads(r.read())
+        return state if isinstance(state, dict) else None
+    except (OSError, ValueError, HTTPException):
+        return None
+
+
+def is_free(port: int) -> bool:
+    with socket.socket() as s:
+        if os.name != "nt":
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            s.bind(("127.0.0.1", port))
+        except OSError:
+            return False
+    return True
+
+
+def is_old(port: int) -> bool:
+    """A server from before `root` holds the port. One whose own code changed steps aside when asked."""
+    if is_free(port) or ping(port):
+        return False
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/ping", timeout=1) as r:
+            state = json.loads(r.read())
+    except (OSError, ValueError, HTTPException):
+        return False
+    if not isinstance(state, dict) or "tabs" not in state:
+        return False
+    for _ in range(30 if state.get("stale") else 0):
+        if is_free(port):
+            return False
+        time.sleep(0.1)
+    return True
+
+
+def serves(state: dict | None, root: Path) -> bool:
+    return bool(state and state.get("root") and Path(state["root"]) == root)
+
+
+def find(root: Path = ROOT) -> tuple[int, dict] | None:
+    """The port and state of the server that serves this folder."""
+    for port in PORTS:
+        if not is_free(port):
+            state = ping(port, root)
+            if serves(state, root):
+                return port, state
+    return None
+
+
+def free_port(is_main: bool) -> int:
+    """The main checkout gets the first port; a worktree leaves it free."""
+    for port in PORTS if is_main else PORTS[1:]:
+        if is_free(port):
+            return port
+    raise SystemExit(f"No free port between {PORTS[0]} and {PORTS[-1]} for the GDD page.")
+
+
+def stop(root: Path) -> bool:
+    """Stop the server of a folder, for example before its worktree is removed."""
+    found = find(root)
+    if not found:
+        return False
+    request = urllib.request.Request(f"http://127.0.0.1:{found[0]}/api/stop", data=b"", method="POST")
+    try:
+        urllib.request.urlopen(request, timeout=2).close()
+    except (OSError, HTTPException):
+        pass
+    for _ in range(30):
+        if is_free(found[0]):
+            return True
+        time.sleep(0.1)
+    return False
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -65,10 +157,13 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_header("Location", "/.site/index.html")
             self.end_headers()
             return
-        if self.path == "/api/ping":
+        url = urlsplit(self.path)
+        if url.path == "/api/ping":
             stale = code_version() != STARTED_WITH
-            self._json(200, {"ok": True, "tabs": tabs, "stale": stale})
-            if stale:  # step aside; `gk gdd open` starts a server with the new code
+            self._json(200, {"ok": True, "tabs": tabs, "stale": stale, "root": str(ROOT)})
+            asker = parse_qs(url.query).get("for", [""])[0]
+            # Step aside for `gk gdd open` in this folder, which starts the new code. Other folders only look.
+            if stale and asker and Path(asker) == ROOT:
                 threading.Thread(target=self.server.shutdown, daemon=True).start()
             return
         if self.path == "/api/live":
@@ -101,6 +196,10 @@ class Handler(SimpleHTTPRequestHandler):
                 tabs -= 1
 
     def do_POST(self) -> None:
+        if self.path == "/api/stop":
+            self._json(200, {"ok": True})
+            threading.Thread(target=self.server.shutdown, daemon=True).start()
+            return
         if self.path != "/api/vote":
             self._json(404, {"ok": False, "msg": "unknown endpoint"})
             return
@@ -150,10 +249,10 @@ def _current_state(ledger: str, rid: str) -> str:
     return state
 
 
-def main() -> None:
-    server = ThreadingHTTPServer(("127.0.0.1", PORT), partial(Handler, directory=str(DESIGN)))
+def main(port: int = PORT) -> None:
+    server = Server(("127.0.0.1", port), partial(Handler, directory=str(DESIGN)))
     server.serve_forever()
 
 
 if __name__ == "__main__":
-    main()
+    main(int(sys.argv[1]) if len(sys.argv) > 1 else PORT)
