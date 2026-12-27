@@ -43,7 +43,7 @@ Nothing important lives only in a conversation, and tasks never live in markdown
 - **Tier**: `T0`-`T3`, exactly one on every ticket (`docs/tiers.md`).
 - **Area**: `area:gameplay|vfx|audio|art|animation|ui|level|tooling|design`, one or more. This is how overlapping work is spotted, so be honest.
 - **Type**: `spec`, `ticket`, `map`, `bug`.
-- **State**: `in-progress` (claimed), `blocked` (say why in a comment), `needs-playtest` (built and review-gated, waiting on a human).
+- **State**: `in-progress` (claimed), `blocked` (say why in a comment), `needs-playtest` (built and review-gated, waiting on a human; a comment has the `gk run <scene>` line).
 - **Mode**: `hitl` (a human verdict is part of done) or `afk` (objectively verifiable; a session may land it unattended). Only a human applies `afk`.
 - `feel-critical`: may exceed its tier in feel.
 

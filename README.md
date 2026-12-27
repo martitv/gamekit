@@ -23,7 +23,7 @@ It checks your machine the same way, offers to fix what is missing, pulls the sh
 
 | You want to | Run |
 | --- | --- |
-| See the design, references and progress | `uv run tools/gk.py gdd open` |
+| See what needs you, what happened and what we are aiming for | `uv run tools/gk.py gdd open` |
 | See what to work on and who is on what | `/board` |
 | Design a feature | `/grill` |
 | Find the look or sound of something | `/reference <section> <thing>` |
@@ -39,7 +39,7 @@ It checks your machine the same way, offers to fix what is missing, pulls the sh
 
 ## What is in the box
 
-- **`design/`**: GDD, sections, style guides, reference ledgers, devlog. Rendered by `gk gdd open` with galleries, progress, milestones and credits.
+- **`design/`**: GDD, sections, style guides, reference ledgers, devlog. `gk gdd open` shows it as a page: Now (what needs you), Feed, Aim, Things, Systems, Rules. `design/page/skin.css` dresses it in the look of the game.
 - **`game/`**: Godot project with GUT, a demo scaffold (fly camera, variants, sliders that save) and an example.
 - **`tools/gk.py`**: one cross-platform command for Godot runs, tests, type checks, captures, media sync, worktrees, labels and headless Blender.
 - **`.claude/skills/`**: the workflows. Design and engineering (grill, wayfinder, to-spec, to-tickets, implement, tdd, review, diagnosing-bugs, architecture, handoff), collaboration (board, task, claim, done), GDD (kickoff, gdd, reference, style-guide, devlog), judging (demo, prototype, review-gate) and asset pipelines (image references, character sheets, fal.ai, Higgsfield, Tripo, materials, motion references, Blender animation, animation integration, VFX, audio, UI, levels, video inspection).
