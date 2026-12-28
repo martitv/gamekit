@@ -115,6 +115,8 @@ def media_tag(row: dict, cache: Path) -> str:
     if row.get("url"):
         return f'<a class="linkref" href="{E(row["url"])}" target="_blank">{cap}</a>'
     rel = row.get("file", "")
+    if not rel:
+        return '<div class="missing">the file is lost</div>'
     src = "../media/" + rel
     if not (cache / rel).exists():
         return f'<div class="missing">not pulled<br><code>{E(rel)}</code></div>'

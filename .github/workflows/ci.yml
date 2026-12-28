@@ -38,6 +38,8 @@ jobs:
         run: uv run tools/gk.py import
       - name: Type check
         run: uv run tools/gk.py check
+      - name: Media tests
+        run: uv run tools/test_media.py
       - name: Tests
         run: uv run tools/gk.py test
       - name: Logs

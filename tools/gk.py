@@ -252,17 +252,20 @@ def media_cache() -> Path:
     return main_checkout() / "design" / "media"
 
 
-def into_media(src: Path, sub: str, name: str | None = None) -> str:
-    """Copy a file into the media cache. Returns its manifest path (posix, relative to media/)."""
+def into_media(src: Path, sub: str, name: str) -> str:
+    """Copy a file into the media cache as <name>-<content hash>. Returns its manifest path (posix, relative to media/).
+
+    The hash gives every file a name of its own: captures are all called clip.mp4, and they must not replace each other."""
     cache = media_cache()
     src = src.resolve()
     if cache in src.parents:
         return src.relative_to(cache).as_posix()
     if not src.exists():
         sys.exit(f"No such file: {src}")
-    dest = cache / sub / (name or src.name)
+    dest = cache / sub / f"{name}-{sha256(src)[:8]}{src.suffix.lower()}"
     dest.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(src, dest)
+    if not dest.exists():
+        shutil.copy2(src, dest)
     return dest.relative_to(cache).as_posix()
 
 
@@ -386,6 +389,7 @@ def cmd_check(a: argparse.Namespace) -> int:
         errors.append("check script did not finish")
     elif int(m.group(2)):
         errors.append(f"{m.group(2)} script(s) failed to load")
+    errors += ledger_errors()
     return report(log, errors, f"check ok ({m.group(1) if m else '?'} scripts)")
 
 
@@ -538,8 +542,33 @@ def local_media() -> dict[str, Path]:
             if p.is_file() and p.name != ".gitkeep"}
 
 
+def pushed_versions() -> dict[str, set[str]]:
+    """Every content each media path has had in the manifest."""
+    out: dict[str, set[str]] = {}
+    for line in MANIFEST.read_text(encoding="utf-8").splitlines() if MANIFEST.exists() else []:
+        try:
+            row = json.loads(line)
+            out.setdefault(row["path"], set()).add(row["sha256"])
+        except (json.JSONDecodeError, KeyError):
+            continue
+    return out
+
+
+def ledger_errors() -> list[str]:
+    """References and snapshots that share one file: all but the last show the wrong thing."""
+    owners: dict[str, list[str]] = {}
+    ledgers = sorted((DESIGN / "refs").glob("*.jsonl")) + sorted((DESIGN / "devlog").glob("*.jsonl"))
+    for ledger in ledgers:
+        for i, row in read_jsonl(ledger, "id").items():
+            if row.get("file"):
+                owners.setdefault(row["file"], []).append(f"{ledger.stem}/{i}")
+    return [f"{f} is the file of {len(ids)} entries: {', '.join(ids)}. Register each with a file of its own (gk ref add)."
+            for f, ids in sorted(owners.items()) if len(ids) > 1]
+
+
 def cmd_media(a: argparse.Namespace) -> int:
     manifest = read_jsonl(MANIFEST, "path")
+    versions = pushed_versions()
     local = local_media()
     if a.action == "status":
         new = [r for r in local if r not in manifest]
@@ -555,29 +584,42 @@ def cmd_media(a: argparse.Namespace) -> int:
         return 0
     kind, base = remote_spec()
     if a.action == "push":
-        done = 0
+        done = refused = 0
         for rel, p in sorted(local.items()):
             digest = sha256(p)
             if rel in manifest and manifest[rel]["sha256"] == digest:
+                continue
+            if digest in versions.get(rel, ()):
+                continue  # an older version than the shared one: pull updates it
+            if rel in manifest and rel.startswith(("refs/", "devlog/")):
+                refused += 1
+                print(f"NOT PUSHED {rel}: another file has this name. Register yours under a new id (gk ref add).")
                 continue
             if not remote_copy(kind, base, rel, p, up=True):
                 print(f"FAIL {rel}")
                 continue
             append_jsonl(MANIFEST, {"path": rel, "sha256": digest, "size": p.stat().st_size, "by": who(), "at": now()})
             done += 1
-        print(f"pushed {done} file(s). Commit design/media.jsonl.")
-        return 0
-    done = failed = 0
+        print(f"pushed {done} file(s)" + (f", {refused} NOT pushed (name taken)" if refused else "") + ". Commit design/media.jsonl.")
+        return 1 if refused else 0
+    done = failed = kept = 0
     for rel, row in sorted(manifest.items()):
         p = media_cache() / rel
-        if p.exists() and sha256(p) == row["sha256"]:
-            continue
+        if p.exists():
+            digest = sha256(p)
+            if digest == row["sha256"]:
+                continue
+            if digest not in versions[rel]:
+                kept += 1
+                print(f"KEPT {rel}: your file differs from the shared one and was never pushed.")
+                continue
         if remote_copy(kind, base, rel, p, up=False):
             done += 1
         else:
             failed += 1
             print(f"FAIL {rel}")
-    print(f"pulled {done} file(s)" + (f", {failed} failed" if failed else ""))
+    print(f"pulled {done} file(s)" + (f", kept {kept} local file(s) that differ" if kept else "")
+          + (f", {failed} failed" if failed else ""))
     return 1 if failed else 0
 
 
@@ -609,13 +651,15 @@ def cmd_ref(a: argparse.Namespace) -> int:
         print(f"{len(a.ids)} reference(s) -> compendium entry '{a.entity}'")
         return 0
     # add
+    if a.id in rows:
+        sys.exit(f"Reference id '{a.id}' already exists. Ids are stable; pick a new one (e.g. {a.id}-v2).")
     row: dict = {"id": a.id, "state": a.state, "kind": a.kind, "by": who(), "at": now()}
     if a.source.startswith(("http://", "https://")):
         row["url"] = a.source
         row["kind"] = a.kind if a.kind != "auto" else "link"
     else:
         src = Path(a.source)
-        rel = into_media(src, f"refs/{a.section}")
+        rel = into_media(src, f"refs/{a.section}", a.id)
         row["file"] = rel
         if a.kind == "auto":
             ext = src.suffix.lower()
@@ -625,8 +669,6 @@ def cmd_ref(a: argparse.Namespace) -> int:
     for k in ("caption", "prompt", "provider", "model", "parent", "job", "entity"):
         if getattr(a, k):
             row[k] = getattr(a, k)
-    if a.id in rows:
-        sys.exit(f"Reference id '{a.id}' already exists. Ids are stable; pick a new one (e.g. {a.id}-v2).")
     append_jsonl(ledger, row)
     print(f"added {a.id} ({row['kind']}, {a.state}) to {ledger.relative_to(ROOT).as_posix()}")
     return 0
@@ -635,7 +677,7 @@ def cmd_ref(a: argparse.Namespace) -> int:
 def cmd_snapshot(a: argparse.Namespace) -> int:
     src = Path(a.file)
     stamp = dt.datetime.now().strftime("%Y%m%d-%H%M%S")
-    rel = into_media(src, f"devlog/{a.issue}", f"{a.stage}-{stamp}{src.suffix.lower()}")
+    rel = into_media(src, f"devlog/{a.issue}", f"{a.stage}-{stamp}")
     append_jsonl(DESIGN / "devlog" / f"{a.issue}.jsonl", {
         "id": f"{a.stage}-{stamp}", "issue": a.issue, "stage": a.stage, "file": rel, "note": a.note,
         "section": a.section or "", "by": who(), "at": now()})
