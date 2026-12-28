@@ -37,6 +37,7 @@ Every file in `game/assets/` gets a line in `game/assets/CREDITS.md`: path, sour
 ## The ledger
 
 `gk ref add <section> <id> <file-or-url> [--caption --prompt --provider --model --job --parent]` registers a take as `candidate`.
+It stores the file as `<id>-<content hash>`, so captures that are all called `clip.mp4` stay apart. A changed take is a new id and a new file, never a new version of the old file. `gk check` fails when two entries share a file, `gk media pull` keeps local files that were never pushed, and `gk media push` does not replace a shared reference.
 `gk ref set <section> <id> selected|accepted|rejected [--reason]` records the decision. A rejection needs a concrete reason.
 Ids are stable and never reused: `fireball-a`, then `fireball-a-v2` with `--parent fireball-a`.
 The ledger for a style guide is named `style-<guide>`.
