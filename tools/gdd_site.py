@@ -3,11 +3,13 @@
 Everything shown is derived from files in design/ (sections, style guides, reference
 ledgers, devlogs) plus GitHub issues. Nothing is stored in the page itself.
 Each tab answers one question: Now (what needs me), Aim (what are we making), Things and Systems
-(what is it, how does it work), Rules (how must it look and sound), Feed (what happened).
+(what is it, how does it work), Rules (how must it look and sound), Feed (what happened),
+Under the hood (what runs better, and how it stands).
 tools/gdd_page/ is the same for every game; design/page/skin.css dresses it as this one.
 """
 from __future__ import annotations
 
+import fnmatch
 import html
 import json
 import math
@@ -18,6 +20,8 @@ from collections import defaultdict
 from pathlib import Path
 
 import markdown
+
+from gk import judge_of
 
 STATUS = ["Idea", "In Design", "Approved", "Implemented"]
 STATUS_WEIGHT = {"Idea": 0.1, "In Design": 0.35, "Approved": 0.6, "Implemented": 1.0}
@@ -79,16 +83,16 @@ def jsonl(p: Path, key: str) -> list[dict]:
 
 
 def github(root: Path, use_gh: bool) -> dict[str, list[dict]]:
-    """Issues and pull requests. What GitHub said last is kept, for a build without it (after every vote)."""
+    """Issues and pull requests. What GitHub said last is kept, for a build without it (after a veto)."""
     kept = root / "design" / ".site" / "github.json"
     try:
         old = json.loads(kept.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         old = {}
     asks = {"issues": ["issue", "list", "--state", "all", "--json", "number,title,state,labels,assignees,body,url,createdAt"],
-            "pulls": ["pr", "list", "--state", "merged", "--json", "number,title,body,url,author,mergedAt"],
+            "pulls": ["pr", "list", "--state", "merged", "--json", "number,title,body,url,author,mergedAt,mergeCommit"],
             "open_pulls": ["pr", "list", "--state", "open", "--json", "number,title,body,url,isDraft"],
-            "playtests": ["issue", "list", "--label", "needs-playtest", "--json", "number,comments"]}
+            "playtests": ["issue", "list", "--search", "label:play,needs-playtest", "--json", "number,comments"]}
     running = {}
     for key, ask in asks.items() if use_gh else ():
         try:
@@ -137,25 +141,16 @@ def ref_card(row: dict, cache: Path) -> str:
         bits.append(f'<div class="cap">{E(row["caption"])}</div>')
     meta = " · ".join(E(str(row[k])) for k in ("provider", "model", "by") if row.get(k))
     extra = ""
+    if judge_of(row) == "ai":
+        extra += '<div class="meta">AI picked this.</div>'
     if row.get("reason"):
         extra += f'<div class="reason">{E(row["reason"])}</div>'
     if row.get("parent"):
         extra += f'<div class="meta">edit of {E(row["parent"])}</div>'
     if row.get("prompt"):
         extra += f'<details><summary>prompt</summary><p>{E(row["prompt"])}</p></details>'
-    vote = ""
-    if row.get("_ledger"):
-        cur = row.get("state", "")
-        def btn(s: str, word: str, tip: str) -> str:
-            on = ' class="on"' if s == cur else ""
-            return f'<button data-s="{s}" title="{tip}"{on}>{word}</button>'
-        vote = (f'<div class="vote" data-ledger="{E(row["_ledger"])}" data-id="{E(row["id"])}">'
-                + btn("selected", "Like", "Keep it in the running")
-                + btn("accepted", "Accept", "This is the one")
-                + btn("rejected", "Reject", "Not this")
-                + '<input placeholder="why? (optional)"><span class="vmsg"></span></div>')
     return (f'<figure class="ref" id="r-{E(row.get("_ledger", ""))}-{E(row["id"])}">{media_tag(row, cache)}<figcaption>{" ".join(bits)}'
-            f'<div class="meta">{meta}</div>{extra}{vote}</figcaption></figure>')
+            f'<div class="meta">{meta}</div>{extra}</figcaption></figure>')
 
 
 def bar(value: float, label: str = "") -> str:
@@ -220,6 +215,11 @@ def load(root: Path, use_gh: bool = True) -> dict:
                 if parent["state"] == "rejected" and r.get("at", "") > parent.get("decided_at", ""):
                     continue
                 r["state"] = parent["state"]
+    for e in entities:  # what only the History of a page names waits for nobody
+        now, _, past = e["body"].partition("\n## History\n")
+        named = [set(re.findall(r"`([\w*-]+)`", t)) for t in (now, past)]
+        for r in e["refs"]:
+            r["_past"] = r["id"] not in named[0] and any(fnmatch.fnmatchcase(r["id"], n) for n in named[1])
     group_order = ["Player", "Enemies", "Characters", "World", "Places", "Items", "Mechanics", "Audio", "Art direction"]
     entities.sort(key=lambda e: (group_order.index(e["group"]) if e["group"] in group_order else 99, e["order"], e["title"]))
 
@@ -290,8 +290,12 @@ def skin(root: Path, out_dir: Path) -> str:
 
 
 def build(root: Path, cache: Path, use_gh: bool = True) -> Path:
+    import gdd_decided
     import gdd_feed  # both use the cards of this file
+    import gdd_hood
+    import gdd_library
     import gdd_now
+    import gdd_show
     data = load(root, use_gh)
     title, sections, styles, entities, devlog = (data[k] for k in ("title", "sections", "styles", "entities", "devlog"))
     all_issues, by_section = data["issues"], data["by_section"]
@@ -326,7 +330,19 @@ def build(root: Path, cache: Path, use_gh: bool = True) -> Path:
         return "".join(b if b.startswith("<") else re.sub(r"(?<![\w&])#(\d+)\b", issue, b) for b in bits)
 
     def prose(text: str) -> str:
-        return linked(md(text))
+        text, made = gdd_show.cut(text, root, out_dir)
+        page = gdd_show.paste(linked(md(text)), made)
+        return re.sub(r'<img[^>]*src="([^"]+\.(?:mp4|webm))"[^>]*>', r'<video src="\1" controls loop muted preload="metadata"></video>', page)
+
+    def thing(body: str) -> str:
+        """An entry: what counts now, and under `## History` everything older, folded topic by topic."""
+        now, _, past = body.partition("\n## History\n")
+        out = prose(now)
+        if past:
+            first, *old = re.split(r"^### ", past, flags=re.M)
+            out += (f'<h2>History</h2><details class="fold"><summary>Older rounds <em>{len(old)}</em></summary>{prose(first)}'
+                    + "".join(f'<details class="fold"><summary>{E(name.strip())}</summary>{prose(text)}</details>' for name, _, text in (o.partition("\n") for o in old)) + "</details>")
+        return out
 
     def issue_row(i: dict, extra: str = "") -> str:
         p = gdd_now.priority(i)
@@ -338,42 +354,43 @@ def build(root: Path, cache: Path, use_gh: bool = True) -> Path:
         return f'<ul class="rows">{"".join(items)}</ul>' if items else f'<p class="meta">{nothing}</p>'
 
     pages: list[tuple[str, str, str]] = []  # id, tab it belongs to, html
-    tabs = [("now", "Now"), ("feed", "Feed"), ("aim", "Aim"), ("things", "Things"), ("systems", "Systems"), ("rules", "Rules")]
+    tabs = [("now", "Now"), ("feed", "Feed"), ("hood", "Under the hood"), ("aim", "Aim"), ("things", "Things"), ("systems", "Systems"), ("rules", "Rules"), ("library", "Library")]
+    library = gdd_library.catalogue(root / "design")
 
     # ---- Now
     look = next((e for e in entities if e["slug"] == "the-look"), None)
     look_pics = [r for r in targets(look)[1] if is_picture(r)] if look else []
     look_src = "../media/" + look_pics[0]["file"] if look_pics else ""
-    play = "".join(
-        f'<li class="ask"><a class="ask-t" href="{E(p["issue"]["url"])}" target="_blank">{E(p["issue"]["title"])}</a>'
-        + ("".join(f'<button class="copy" title="Copy">{E(r)}</button>' for r in p["run"]) or '<span class="meta">No run command in the issue.</span>')
-        + f'<span class="meta">#{p["issue"]["number"]} · {gdd_now.priority(p["issue"])}</span></li>' for p in now["play"])
-    pick = ""
-    for p in now["pick"]:
+    play = gdd_decided.playtest_html(now["play"], {p["number"]: [c.get("body", "") for c in p.get("comments") or []] for p in data["playtests"]})
+    decisions = gdd_decided.gather(data, root)
+    gdd_decided.save_index(decisions, out_dir)
+
+    def pick_card(p: dict) -> str:
         e, takes = p["entity"], p["takes"]
         shots = "".join(f'<i class="slot">{media_tag(r, cache)}</i>' for r in takes if is_picture(r))
         kinds = defaultdict(int)
         for r in takes:
             kinds["picture" if is_picture(r) else {"video": "clip", "audio": "sound"}.get(r.get("kind", ""), "other")] += 1
-        pick += (f'<a class="pick" href="#e-{e["slug"]}"><b>{E(e["title"])}</b><span class="meta">{", ".join(f"{n} {k}{'s' * (n > 1)}" for k, n in kinds.items())}</span>'
-                 f'<span class="shots">{shots}</span></a>')
+        return (f'<a class="pick" href="#e-{e["slug"]}"><b>{E(e["title"])}</b><span class="meta">{", ".join(f"{n} {k}{'s' * (n > 1)}" for k, n in kinds.items())}</span>'
+                f'<span class="shots">{shots}</span></a>')
+
+    pick = "".join(map(pick_card, now["pick"]))
     decide = [issue_row(i) for i in now["decide"]]
     asked = [f'<li><a href="#s-{q["section"]["slug"]}"><b>{E(q["section"]["title"])}</b></a><span class="q">{linked(md(q["question"]))}</span></li>' for q in now["asked"]]
-    landed = sorted(data["pulls"], key=lambda p: p.get("mergedAt") or "", reverse=True)[:6]
-    landed_rows = [f'<li><span class="when">{E((p.get("mergedAt") or "")[5:10])}</span><a href="{E(p["url"])}" target="_blank">{E(p["title"])}</a></li>' for p in landed]
     pull_rows = [f'<li><span class="pr">PR</span><a href="{E(p["url"])}" target="_blank"><span class="no">#{p["number"]}</span> {E(p["title"])}</a></li>' for p in now["pulls"]]
     pitch = re.search(r"^> (.*)$", data["intro"], re.M)
     n_takes = sum(len(p["takes"]) for p in now["pick"])
+    settle = [issue_row(i) for i in now["settle"]]
     pages.append(("now", "now", f'''
 <div class="banner{"" if look_src else " bare"}" style="background-image:url('{E(look_src)}')"><div><h1>{E(title)}</h1><p>{E(pitch[1]) if pitch else ""}</p></div></div>
 <div class="needs frame"><div class="crest" aria-hidden="true"><i></i></div><h2>Needs you</h2>
-<div class="needs-in"><div><h3>Play and judge <em>{len(now["play"])}</em></h3>{f"<ul class=asks>{play}</ul>" if play else "<p class=meta>Nothing to play.</p>"}
-<h3>Pick a take <em>{n_takes}</em></h3>{f"<div class=picks>{pick}</div>" if pick else "<p class=meta>No takes wait for a verdict.</p>"}</div>
-<div><h3>Decide <em>{len(decide)}</em></h3>{rows(decide, "Nothing to decide.")}
-{f"<h3>Open questions in the design <em>{len(asked)}</em></h3><ul class='rows asked'>{''.join(asked)}</ul>" if asked else ""}</div></div></div>
+<div class="needs-in"><div>{play}</div>
+<div><h3>Decide <em>{len(decide)}</em></h3>{rows(decide, "Nothing to decide.")}</div></div>{gdd_decided.section(decisions, cache)}</div>
 <div class="cols"><div class="panel"><h3>Being built</h3>{rows([issue_row(i) for i in now["building"]] + pull_rows, "Nothing in flight.")}</div>
 <div class="panel"><h3>Next, free to claim</h3>{rows([issue_row(i) for i in now["next"][:8]], "Nothing ready.")}{f'<p class="meta">{len(now["next"]) - 8} more on the board</p>' if len(now["next"]) > 8 else ""}</div>
-<div class="panel"><h3>Landed lately</h3>{rows(landed_rows, "Nothing yet.")}<p><a href="#feed">The whole feed</a></p></div></div>'''))
+</div>
+<details class="panel settle"><summary><b>AI settles these</b> <span class="meta">{len(settle)} design issues, {len(asked)} open questions, {n_takes} pictures and clips. Step in where you care.</span></summary>
+{rows(settle, "No design issues.")}{f"<ul class='rows asked'>{''.join(asked)}</ul>" if asked else ""}{f"<div class=picks>{pick}</div>" if pick else ""}</details>'''))
 
     # ---- Aim
     parts = re.split(r"^## ", data["intro"], flags=re.M)
@@ -394,8 +411,6 @@ def build(root: Path, cache: Path, use_gh: bool = True) -> Path:
         return f'<span class="none">{"sounds" if "audio" in kinds else "clips" if "video" in kinds else "nothing picked yet" if e["refs"] else "no picture yet"}</span>'
 
     def standing(e: dict) -> str:
-        if fresh := len(gdd_now.sort_takes(e["refs"])["new"]):
-            return f'<span class="chip todo">{fresh} to pick</span>'
         return "" if any(r["state"] == "accepted" for r in e["refs"]) else '<span class="chip">no target yet</span>'
 
     groups = list(dict.fromkeys(e["group"] for e in entities))
@@ -410,10 +425,8 @@ def build(root: Path, cache: Path, use_gh: bool = True) -> Path:
         return f'<div class="gallery">{"".join(ref_card(r, cache) for r in refs)}</div>'
 
     def takes(refs: list[dict], shown: list[dict] = ()) -> str:
-        """References by what a reader does with them: judge, go by, look back at."""
+        """References by what a reader does with them: go by, look back at."""
         wait, out = gdd_now.sort_takes(refs), ""
-        if wait["new"]:
-            out += f'<div class="review frame"><h2>Pick</h2><p class="meta">A few words why help: Claude reads them.</p>{gallery(wait["new"])}</div>'
         good = [r for r in refs if r["state"] == "accepted" and r not in shown]
         if good:
             out += "<h2>Accepted</h2>"
@@ -426,7 +439,8 @@ def build(root: Path, cache: Path, use_gh: bool = True) -> Path:
             out += "".join((f"<h3>{label}</h3>" if len(sorts) > 1 else "") + gallery(rs) for label, rs in sorts)
         if wait["liked"]:
             out += f'<h2>Liked, not final</h2>{gallery(wait["liked"])}'
-        for label, rs in (("Overtaken: no verdict, but a later one was accepted", wait["settled"]),
+        for label, rs in (("No verdict yet: AI picks", wait["new"]), ("Overtaken: no verdict, but a later one was accepted", wait["settled"]),
+                          ("Of older rounds, see History", wait["past"]),
                           ("Rejected, and why", [r for r in refs if r["state"] == "rejected"])):
             if rs:
                 out += f'<details class="fold"><summary>{label} <em>{len(rs)}</em></summary>{gallery(rs)}</details>'
@@ -442,8 +456,9 @@ def build(root: Path, cache: Path, use_gh: bool = True) -> Path:
         work = [i for i in all_issues if i["state"] == "OPEN" and re.search(rf"\b{name}(s|es)?\b", i["title"], re.I)]
         work_html = f'<h2>Open tasks</h2>{rows([issue_row(i) for i in work], "")}' if work else ""
         pages.append((f'e-{e["slug"]}', "things", f'<div class="thing{"" if pics else " bare"}"><div><p class="crumb"><a href="#things">Things</a> / {E(e["group"])}</p>'
-                      f'<h1>{E(e["title"])}</h1><p>{standing(e)} {link}</p><div class="prose">{prose(e["body"])}</div></div>{aim_html}</div>'
-                      + (takes(e["refs"], pics) or '<p class="meta">No references yet. Run /reference.</p>') + work_html))
+                      f'<h1>{E(e["title"])}</h1><p>{standing(e)} {link}</p><div class="prose">{thing(e["body"])}</div></div>{aim_html}</div>'
+                      + (takes(e["refs"], pics) or '<p class="meta">No references yet. Run /reference.</p>')
+                      + gdd_library.on_entity(library, e["slug"], cache) + work_html))
 
     # ---- Systems
     cards = ""
@@ -516,25 +531,29 @@ def build(root: Path, cache: Path, use_gh: bool = True) -> Path:
     pages.append(("feed", "feed", gdd_feed.page(gdd_feed.entries(root, cache, data["pulls"], all_issues, holders, dated, devlog))))
     pages.append(("devlog", "feed", f'<h1>Before and after</h1>{timeline(devlog, cache) if devlog else "<p class=meta>No snapshots yet.</p>"}'))
     pages.append(("credits", "feed", credits(data)))
+    pages.append(("hood", "hood", gdd_hood.page(gdd_hood.rows(root), gdd_hood.config(root), data["pulls"])))
+    pages.append(("library", "library", gdd_library.page(library, root / "design", cache)))
 
     side = {"things": "".join(f'<h4>{E(g)}</h4>' + "".join(
-                f'<a href="#e-{e["slug"]}">{E(e["title"])}' + (f' <span class="badge">{n}</span>' if (n := len(gdd_now.sort_takes(e["refs"])["new"])) else "") + "</a>"
+                f'<a href="#e-{e["slug"]}">{E(e["title"])}' + "</a>"
                 for e in entities if e["group"] == g) for g in groups),
             "systems": "".join(f'<a href="#s-{s["slug"]}">{E(s["title"])}</a>' for s in sections),
             "rules": "".join(f'<a href="#g-{s["slug"]}">{E(s["title"])}</a>' for s in sorted(styles, key=lambda s: s["slug"] != "master"))
                      + ('<a href="#words">Words</a>' if glossary.exists() else ""),
             "feed": '<a href="#feed">Everything</a><a href="#devlog">Before and after</a><a href="#credits">Credits</a>'}
-    waiting = len(now["play"]) + len(now["decide"]) + len(now["pick"])
+    waiting = len(now["play"]) + len(now["decide"])
     nav = "".join(f'<a href="#{pid}" data-tab="{pid}">{label}{f" <em>{waiting}</em>" if pid == "now" and waiting else ""}</a>' for pid, label in tabs)
     find = "".join(f'<option value="{E(h["title"])}" data-to="{pid}">' for h, pid in
                    [(e, f'e-{e["slug"]}') for e in entities] + [(s, f's-{s["slug"]}') for s in sections] + [(s, f'g-{s["slug"]}') for s in styles])
     where = f"{E(root.name)} · " if (root / ".git").is_file() else ""  # a worktree: say which
-    fill = {"title": E(title), "where": where, "folder": f"<em>{E(root.name)}</em>" if where else "", "css": (PAGE / "page.css").read_text(encoding="utf-8") + gdd_feed.CSS + skin(root, out_dir), "nav": nav, "find": find,
+    fill = {"title": E(title), "where": where, "folder": f"<em>{E(root.name)}</em>" if where else "", "css": (PAGE / "page.css").read_text(encoding="utf-8") + gdd_feed.CSS + gdd_hood.CSS + gdd_decided.CSS + (PAGE / "library.css").read_text(encoding="utf-8") + skin(root, out_dir), "nav": nav, "find": find,
             "look": E(look_src),
             "side": "".join(f'<nav data-tab="{t}">{x}</nav>' for t, x in side.items()),
             "body": "".join(f'<section id="{pid}" data-tab="{tab}">{content}</section>' for pid, tab, content in pages).replace('src="media/', 'src="../media/'),
-            "js": (PAGE / "page.js").read_text(encoding="utf-8") + gdd_feed.JS}
+            "js": (PAGE / "page.js").read_text(encoding="utf-8") + gdd_feed.JS + gdd_hood.JS + gdd_decided.JS + (PAGE / "library.js").read_text(encoding="utf-8")}
     page = re.sub(r"\{\{(\w+)\}\}", lambda m: fill[m[1]], (PAGE / "page.html").read_text(encoding="utf-8"))
+    for name in ("stage.js", "three.min.js"):  # fetched by page.js when a page shows a model
+        shutil.copyfile(PAGE / name, out_dir / name)
     out = out_dir / "index.html"
     out.write_text(page, encoding="utf-8")
     return out

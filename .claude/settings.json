@@ -12,5 +12,36 @@
       "Bash(git branch --list:*)",
       "Bash(git worktree list:*)"
     ]
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uv run \"$CLAUDE_PROJECT_DIR/tools/gk.py\" who --quiet",
+            "timeout": 30,
+            "statusMessage": "Looking who else works here"
+          },
+          {
+            "type": "command",
+            "command": "uv run \"$CLAUDE_PROJECT_DIR/tools/latest.py\" --start",
+            "timeout": 30,
+            "statusMessage": "Looking what changed on main"
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uv run \"$CLAUDE_PROJECT_DIR/tools/latest.py\"",
+            "timeout": 15
+          }
+        ]
+      }
+    ]
   }
 }

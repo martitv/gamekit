@@ -1,0 +1,11 @@
+{
+"runs": [],
+"assets": "game/assets",
+"code": "game/scripts",
+"tiles": [
+{"key": "download_mb", "label": "Download", "unit": "MB", "says": "The zip a player fetches, as last built."},
+{"key": "assets_mb", "label": "Models, pictures and sounds", "unit": "MB", "says": "Everything in game/assets, before it is packed for the download."},
+{"key": "suite_s", "label": "Testing the whole game", "unit": "s", "says": "All tests, their seconds added up. Four run at once, so the wait is about a quarter."},
+{"key": "code_lines", "label": "Lines of game code", "unit": "", "says": "More game needs more of them. It only gets bad when single files grow too long, see below."}
+]
+}

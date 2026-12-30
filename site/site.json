@@ -1,0 +1,23 @@
+{
+  "_about": "The public page of the game: `gk site` shows it on this computer. It is off until `repo` names a public GitHub repo (owner/name) that has nothing but the page, the builds and what players write. How: docs/workflow.md, 'The public page'.",
+  "repo": "",
+  "commits_as": {"name": "", "mail": ""},
+  "tagline": "One line: what one does in it.",
+  "pitch": ["Two or three short paragraphs about the game, for somebody who has never heard of it."],
+  "state": "This is an early test build. Things are missing, numbers will change, and it can break.",
+  "needs": ["Windows, 64-bit", "A graphics card with Vulkan", "Mouse and keyboard"],
+  "start": "Unpack the zip and start the program in it. Keep the files together.",
+  "windows": [
+    "The game is not signed, which costs money. Windows may show a blue window, \"Windows protected your PC\". Then click \"More info\" and \"Run anyway\".",
+    "Nothing is installed. To remove the game, delete its folder."
+  ],
+  "adults": "",
+  "keys_from": "",
+  "keys": [],
+  "say": "You need a free GitHub account, and everybody can read what you write.",
+  "ask": ["Where did you stop, and why?", "What did you try that did nothing?"],
+  "never": [],
+  "groups": [["Player", "game/scripts/player/"], ["Enemies", "game/(scripts|data|scenes)/enemies/"], ["Items", "game/(scripts|data|scenes)/items/"], ["Levels", "game/(scripts|data|scenes)/levels/"], ["The rest", "game/"]],
+  "item_pictures": "game/assets/ui/items",
+  "footer": "This page has no trackers and no cookies."
+}

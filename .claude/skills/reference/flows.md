@@ -2,45 +2,35 @@
 
 `gk` = `uv run tools/gk.py`. Keep all takes in the section ledger with `--parent` links.
 
-## Sketch in
-
-1. The person gives a sketch, photo or screenshot from another game.
-2. `gk ref add <section> <id> <file> --kind sketch|inspiration --caption "<what to take, what to ignore>"`.
-3. Use the file as the input image of an edit (`fal-ai-generation`). The prompt names what to keep from it and the target look from the style guide.
-4. Continue at Pick.
-
 ## Paintover
 
-Claude paints. The person only picks or marks.
+"Whoever picks" is said at the top of SKILL.md. When that is you, use the self-review instead of asking.
 
 Use paintover for scenes, levels and props that fill the frame. A character under about 150 px tall at the gameplay camera: make a concept batch, then paste each take into the capture at its real size (scale check, no cost) before the pick.
 
 1. Capture the greybox at the gameplay camera: `gk capture demo/<scene>.tscn --seconds 1 --stills 1 --out .gk/paintover/<thing>`.
 2. Read the still. If the framing is not the gameplay view, fix the camera and capture again.
-3. Find the edit endpoint and its price (`fal-ai-generation`, for example `fal-ai/nano-banana-pro/edit`). State the cost of 3-4 edits. Get a yes.
+3. Find the edit endpoint and its price (`images.md` in the `fal-ai-generation` skill). It is paid (`fal-ai-generation`: needs a key and a yes): 3-4 edits, the cost on the ticket.
 4. Make 3-4 takes. An edit model keeps the rendering of its input, so a plain edit of a grey capture stays grey. Use a multi-image model: image 1 = capture (camera, layout, shapes), image 2 = an accepted style reference or a style take from text. Vary one dimension between takes.
    - Two takes that still look like the greybox: stop editing. Generate from text with the capture's composition described, and keep the capture as a layout check.
 5. Register each take with `--parent <capture id>`. Register the capture first as `--kind sketch`.
-6. The person picks one, or marks one with `gk markup`.
-7. Make faithful edits of the pick until the person says "that is it". Accept.
+6. Whoever picks takes one. Faithful edits of it until it is right. Accept.
 
 ## Plan (layouts, maps, structures)
 
 Do not use image models.
 
 1. Draw a top-down plan as SVG in `.gk/plans/<thing>.svg`: walls, paths, spawn points, sight lines, scale bar in metres. Or build a greybox and capture it top-down and at the gameplay camera.
-2. Render the SVG to PNG if the person needs to mark it.
-3. The person marks it with `gk markup`. Change the plan. Repeat.
-4. Register the accepted plan as a reference.
+2. Register it as a reference. The director can mark a PNG of it (`gk markup`).
 
 ## Markup
 
 1. Run `gk markup <image>` in the background. It opens Krita (or Paint, or the default editor) on a copy.
-2. Tell the person: draw circles, arrows or words on it, save as PNG, close the editor.
+2. Tell the director: draw circles, arrows or words on it, save as PNG, close the editor.
 3. When it exits, read `overview.png` and each `crop-<n>.png`. Compare with `crop-<n>-clean.png`.
-4. Say back what each mark means in one line each. Get a yes before you change anything.
+4. Say back what each mark means in one line each. Then change it.
 
-A file the person marked elsewhere: `gk markup --diff <original> <marked>`.
+A file marked elsewhere: `gk markup --diff <original> <marked>`.
 
 Gotchas:
 
@@ -49,7 +39,7 @@ Gotchas:
 
 ## Feedback
 
-| Person says | Do |
+| The director says | Do |
 | --- | --- |
 | "Not quite", no reason | Offer `gk markup` on the take, or 2 A/B variants that differ in one thing |
 | A reason | Record it as the rejection reason. Edit the take for that one thing |
@@ -64,4 +54,4 @@ At Accept, write this under the section's `## Look checklist`:
 - Use numbers and the reference id when possible: "Trail is cyan, not white, as in `fireball-b-v2`."
 - No timing statements. Timing goes in the ticket Acceptance.
 
-Get a yes from the person. `/review-gate` checks the build against these lines.
+`/review-gate` checks the build against these lines.

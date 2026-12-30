@@ -1,0 +1,16 @@
+/* The Library tab (tools/gdd_library.py). Adding works only on the served page: .live */
+.lib-add{display:none;padding:6px 10px 4px;margin:16px 0 18px}.live .lib-add{display:block}
+.lib-drop{border:2px dashed var(--edge);border-radius:5px;padding:12px 16px;text-align:center;color:var(--dim);font-size:18px;cursor:pointer;background:var(--deep)}
+.lib-drop:hover,.lib-drop.over{border-color:var(--acc);color:var(--text)}.lib-drop u{color:var(--link)}
+.lib-got{display:flex;gap:12px;align-items:center;margin:8px 0 0;color:var(--dim);font-size:16px;overflow-wrap:anywhere}.lib-got:empty{display:none}.lib-got img{max-height:110px;max-width:220px;border:2px solid #0a0706}
+.lib-row{display:flex;gap:8px;margin-top:10px}.lib-row input,.lib-row select,#lib-q{flex:1;min-width:0;background:var(--deep);border:1px solid var(--edge);border-radius:3px;color:var(--text);padding:9px 11px;font:inherit;font-size:17px}
+.lib-row input[name=why]{font-size:19px}.lib-row.more input,.lib-row.more select{font-size:15px;padding:6px 9px}.lib-row select{flex:0 1 220px}
+.lib-save,.lib-x{flex:none;background:var(--rust);border:0;color:#fff3e0;font:700 17px var(--body);padding:8px 26px 10px;cursor:pointer}.lib-save:hover{filter:brightness(1.18)}.lib-x{background:var(--edge);font-size:14px;padding:5px 12px}
+.lib-add .vmsg{display:block;margin-top:6px}
+.lib-find{padding:4px 0}#lib-q{width:100%;font-size:19px}
+.lib-find .filter{position:static;padding:0;background:none;margin-top:8px}.lib-find .filter button{padding:5px 12px 7px;font-size:15px}.lib-find .filter em{color:var(--dim);font-weight:400;margin-left:3px}.lib-find .filter button.on em{color:inherit}
+.lib-n{margin:6px 0 0}
+.lib-grid{margin-top:12px}.lib-card[hidden]{display:none}.lib-card b{font-size:18px}
+.lib-link{background:var(--deep);min-height:90px;display:flex;align-items:center}.lib-link a{font-size:19px}
+.lib-tags{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0 4px}.lib-tag{background:#41363380;border:0;box-shadow:inset 0 0 0 1px var(--edge);border-radius:3px;color:var(--dim);font:14px var(--body);padding:1px 8px;cursor:pointer}.lib-tag:hover{color:var(--text)}
+@media(max-width:1000px){.lib-row{flex-wrap:wrap}.lib-row select{flex:1 1 100%}}

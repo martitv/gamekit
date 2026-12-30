@@ -1,0 +1,5 @@
+#!/bin/sh
+# Pull GDD media listed in design/media.jsonl that is missing locally. Never blocks git.
+PY=python; command -v python >/dev/null 2>&1 || PY=python3
+$PY tools/githooks/media_sync.py pull
+exit 0

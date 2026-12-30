@@ -1,47 +1,43 @@
 name: CI
 
+# One short job for a pull request: types, tool tests, unit tests. The whole suite runs on the computer it was made on (`gk test`,
+# written on the commit) and every night (nightly.yml). Free minutes are few: docs/workflow.md, "Tests and merging".
 on:
-  push:
-    branches: [main]
   pull_request:
 
 permissions:
   contents: read
 
-env:
-  # Keep in sync with config/features in game/project.godot.
-  GODOT_VERSION: "4.8-stable"
+# A new push to a pull request stops the run of the one before it.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   test:
-    name: check + GUT
+    name: check + unit tests
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
-      - name: Cache Godot
-        id: cache-godot
-        uses: actions/cache@v4
         with:
-          path: ~/godot-bin
-          key: godot-${{ env.GODOT_VERSION }}-linux-x86_64
-      - name: Download Godot
-        if: steps.cache-godot.outputs.cache-hit != 'true'
-        run: |
-          mkdir -p ~/godot-bin
-          curl -sSL -o /tmp/godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
-          unzip -q /tmp/godot.zip -d ~/godot-bin
-          mv "$HOME/godot-bin/Godot_v${GODOT_VERSION}_linux.x86_64" "$HOME/godot-bin/godot"
-          chmod +x "$HOME/godot-bin/godot"
-      - run: echo "GODOT=$HOME/godot-bin/godot" >> "$GITHUB_ENV"
-      - name: Import
-        run: uv run tools/gk.py import
+          fetch-depth: 2  # the merge commit and its base, for ci_scope
+      - uses: astral-sh/setup-uv@v5
+      - name: Scope
+        id: scope
+        run: uv run tools/ci_scope.py
+      - name: Tool tests
+        run: uv run tools/gk.py test --tools
+      - uses: ./.github/actions/godot
+        if: steps.scope.outputs.game != 'false'
+        with:
+          version: 4.8-stable  # Keep in sync with nightly.yml and config/features in game/project.godot.
       - name: Type check
+        if: steps.scope.outputs.game != 'false'
         run: uv run tools/gk.py check
-      - name: Media tests
-        run: uv run tools/test_media.py
-      - name: Tests
-        run: uv run tools/gk.py test
+      - name: Unit tests
+        if: steps.scope.outputs.game != 'false'
+        run: uv run tools/gk.py test --unit
       - name: Logs
         if: failure()
         run: tail -n 200 .gk/logs/*.log

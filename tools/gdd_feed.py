@@ -13,6 +13,7 @@ from datetime import datetime
 from pathlib import Path
 
 from gdd_site import md, media_tag, ref_card
+from gk import judge_of
 
 E = html.escape
 SHOWN = 6  # cards of one entry in sight; the rest unfolds
@@ -85,7 +86,7 @@ def entries(root: Path, cache: Path, pulls: list[dict], issues: list[dict], page
                 waits = sum(r["state"] == "candidate" for _, r in rows)
                 chip = f' <span class="chip todo">{waits} no verdict</span>' if waits else ""
                 count = "" if len(rows) == 1 else f' <span class="meta">{len(rows)}</span>'
-                who = ", ".join(sorted({r.get("decided_by" if kind == "verdict" else "by") or "" for _, r in rows} - {""}))
+                who = ", ".join(sorted({("AI" if kind == "verdict" and judge_of(r) == "ai" else r.get("decided_by" if kind == "verdict" else "by") or "") for _, r in rows} - {""}))
                 add(kind, rows[0][0], E(page["title"]) + count + chip, fold(cards), who, page["href"])
 
     for d in docs:

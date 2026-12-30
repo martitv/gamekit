@@ -2,7 +2,7 @@
 title: Untitled Game
 ---
 
-> One sentence: what the player does and why it is fun. Written during `/kickoff`.
+> One sentence: what the player does and why it is fun. Written in the kickoff.
 
 ## Vision
 

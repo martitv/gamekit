@@ -6,7 +6,8 @@ const SKIP: PackedStringArray = ["res://addons", "res://.godot"]
 const SELF: String = "res://tools/check_scripts.gd"
 
 
-func _init() -> void:
+## _initialize, not _init: autoloads are registered by then, so scripts that use them compile.
+func _initialize() -> void:
 	var scripts: PackedStringArray = _collect("res://")
 	var failed: int = 0
 	for path: String in scripts:

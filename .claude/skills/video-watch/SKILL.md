@@ -28,4 +28,3 @@ Input: a local file or a supported video URL. `gk` = `uv run tools/gk.py`. For g
 - A scene sample finds material. It is not a frame-by-frame motion measurement.
 - Do not say you watched every frame from a contact sheet.
 - Keep visual observations separate from audio or transcript claims.
-- Walk cycle: find the contact, passing, lift and recovery poses.

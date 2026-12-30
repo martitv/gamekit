@@ -19,7 +19,7 @@ Tool names checked on 2026-09-15. A host can add a prefix. Use the names the ses
 - `fal-ai/patina/material`: text to material maps. Required: `prompt`. Also `maps`, `image_size`, `tiling_mode`, `output_format`.
 - `fal-ai/patina`: processes an image. Different from the above.
 - `tripo3d/h3.1/image-to-3d`: required `image_url`. Geometry quality, texture quality, PBR, orientation and face limit are separate controls. The result can contain a mesh, alternative model URLs and a render.
-- `fal-ai/nano-banana-pro/edit`: input example below.
+- `google/nano-banana-3/edit`: input example below. Which image model when: [images.md](../images.md).
 
 Check price and limits again when the task runs.
 
@@ -29,7 +29,7 @@ Replace the URL with your upload. Do not submit the placeholder.
 
 ```json
 {
-  "endpoint_id": "fal-ai/nano-banana-pro/edit",
+  "endpoint_id": "google/nano-banana-3/edit",
   "input": {
     "prompt": "Keep the same object, proportions, camera, background and lighting. Change only the blue painted panels to muted green. Preserve unpainted metal and all small details.",
     "image_urls": ["https://example.invalid/replace-with-your-upload.png"],
@@ -60,7 +60,7 @@ Read `url` from the saved JSON. Do not paste base64 into the chat. Localhost URL
 3. `COMPLETED`: read the result for errors. Check every expected output.
 4. Download failed: download again from the same result. Do not regenerate.
 5. Submit outcome unknown: check the account history before a new paid request.
-6. Do not cancel a slow request unless the user asks.
+6. Do not cancel a slow request unless asked.
 
 Helper equivalents: `fal_job.py status --job <dir>/job.json`, `fal_job.py result --job <dir>/job.json`.
 

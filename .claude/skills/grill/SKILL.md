@@ -1,51 +1,21 @@
 ---
 name: grill
-description: "Question the user about a plan or design in rounds until you share one understanding. Default writes decisions to the GDD and glossary; --no-gdd writes nothing. Use before /to-spec, or on \"grill me\". Usage: /grill [--no-gdd] <topic>"
+description: "Question the director about a design or plan in rounds until you share one understanding; decisions land in the GDD. Only for what is theirs to decide. Usage: /grill [--no-gdd] <topic>"
 argument-hint: "[--no-gdd] <topic>"
 ---
 
-Map the plan as a design tree: each decision branches into its dependent decisions.
+Read the sections the topic touches, `design/GDD.md` and `design/ubiquitous-language.md` first. No section yet: make one from `design/sections/_template.md`, status `Idea`. `--no-gdd` (tooling, workflow) writes nothing.
 
-| Mode | Writes |
-| --- | --- |
-| default | Decisions to `design/` when made |
-| `--no-gdd` | Nothing. For tooling, workflow and one-off decisions |
-
-Too big for one session: stop and suggest `/wayfinder`.
-
-## GDD mode: before round 1
-
-Read `design/GDD.md`, `design/ubiquitous-language.md` and the sections the topic touches. No section: make one from `design/sections/_template.md`, status `Idea`.
+Ask only what `design/direction.md` gives the director: vision, pillars, rules of the world, the look of a craft, how something should feel. Everything else you decide and write down with the reason. Never answer one of theirs for them.
 
 ## Rounds
 
-The frontier is each decision whose prerequisites are settled.
+1. Ask every question whose prerequisites are settled, numbered, each with your recommended answer. Plain text, not AskUserQuestion: they answer in any order, over several messages.
+2. After each message: one line per answer on how you read it, and the open numbers ("Still open: 3, 5"). Do not act yet. Say when an answer makes another question moot.
+3. All answered or parked: write the decisions into the section and glossary, then ask what they opened up.
 
-1. Ask the full frontier as numbered questions, each with your recommended answer. Plain text, not the AskUserQuestion tool.
-2. Collect answers in any order, across messages. After each message, reply only with a one-line reading per answer and the open numbers ("Still open: 3, 5"). Do not act yet.
-3. An answer can make an open question moot or change it. Say so; drop or restate it. A parked question is closed.
-4. All questions answered, moot or parked: process the answers, find the new frontier, ask the next round.
+The vision often gets clear only in the game. When talk does not settle a question, build the rough version (`/implement`, demo variants) instead of asking again.
 
-## Rules
+While you ask: name conflicts with a pillar, with the glossary and between GDD and code. Ask what it looks, sounds and feels like; "like X in game Y" becomes `gk ref add <section> <id> <url> --kind inspiration --caption "<what to take>"`. Only mechanics the game needs to live get `feel_critical: true`.
 
-- Find facts in the code, GDD and glossary yourself. Do not ask them.
-- Decisions belong to the user. Never answer one for them, also when another skill runs this one.
-- Do not start the plan before the gate.
-
-GDD mode also:
-
-- Name decisions that conflict with a pillar.
-- Question terms that differ from the glossary. Propose and confirm exact terms.
-- Test boundaries with concrete play moments.
-- Name contradictions between GDD and code.
-- Ask what it looks, sounds and feels like, with an example. "Like X in game Y" becomes `uv run tools/gk.py ref add <section> <id> <url> --caption "..."`. Note where `/reference` is needed.
-- Ask if it is feel-critical. Only mechanics the game needs to live get `feel_critical: true`.
-- Update glossary and section file as each decision closes. Advance section `status` when it qualifies.
-
-## Gate
-
-The frontier is empty and the user confirms shared understanding.
-
-## Output
-
-Next: `/to-spec` in the same context. If the feature is visual with no accepted reference, `/reference` first.
+Done when nothing of theirs is open and they confirm. Then `/tickets`.

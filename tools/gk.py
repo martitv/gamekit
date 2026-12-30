@@ -24,7 +24,27 @@ import time
 import webbrowser
 import zipfile
 import zlib
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent))
+import away  # noqa: E402
+import cost  # noqa: E402
+import feedback  # noqa: E402
+import gdd_hood  # noqa: E402
+import kit  # noqa: E402
+import landing  # noqa: E402
+import patch  # noqa: E402
+import publish  # noqa: E402
+import playtest  # noqa: E402
+import release  # noqa: E402
+import rough  # noqa: E402
+import trace_refs  # noqa: E402
+import brief_check  # noqa: E402
+import turns  # noqa: E402
+import sessions  # noqa: E402
+import stale  # noqa: E402
+import suite  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 GAME = ROOT / "game"
@@ -45,12 +65,10 @@ LABELS = [
     ("area:level", "1d76db", ""), ("area:tooling", "1d76db", ""), ("area:design", "1d76db", ""),
     ("spec", "5319e7", "Spec for a feature, parent of tickets"),
     ("ticket", "0075ca", "Implementation ticket"),
-    ("map", "006b75", "Wayfinder map"),
     ("in-progress", "f9d0c4", "Claimed, see claim comment"),
     ("blocked", "000000", "Say what blocks it in a comment"),
-    ("hitl", "e4e669", "Needs a human verdict to be done"),
-    ("afk", "0e8a16", "Objectively verifiable, can land unattended"),
-    ("needs-playtest", "d4c5f9", "Built, waiting on a human"),
+    ("play", "d4c5f9", "Landed; the director judges its sound, feel or fun"),
+    ("director", "e4e669", "A decision only the director makes (design/direction.md)"),
     ("feel-critical", "e99695", "May exceed its tier early"),
     ("bug", "d73a4a", ""),
 ]
@@ -69,6 +87,12 @@ def main_checkout() -> Path:
     if r.returncode == 0 and r.stdout.strip():
         return Path(r.stdout.strip()).parent
     return ROOT
+
+
+def checkouts() -> list[Path]:
+    """The main checkout and every worktree."""
+    listed = sh(["git", "worktree", "list", "--porcelain"]).stdout.splitlines()
+    return [Path(line.removeprefix("worktree ")) for line in listed if line.startswith("worktree ")] or [ROOT]
 
 
 def load_env() -> dict[str, str]:
@@ -131,8 +155,7 @@ BLENDER_MCP_SERVER = "mcp-for-blender@2.6.7"
 
 
 def project_name() -> str:
-    m = re.search(r'^config/name="(.*)"', (GAME / "project.godot").read_text(encoding="utf-8"), re.M)
-    return m.group(1) if m else "game"
+    return kit.title(ROOT)
 
 
 def godot_user_dir() -> Path:
@@ -173,15 +196,30 @@ def need_godot() -> str:
 ERR = re.compile(r"(SCRIPT ERROR|^ERROR|Parse Error|Failed to load|Compile Error|Cannot open file)", re.M)
 
 
+def on_screen() -> list[str]:
+    """Arguments that open a Godot window on the screen this person set (GODOT_SCREEN in .env, 1 is the first).
+    A session's window is silent: several at once are loud; recordings still get their sound."""
+    screen = load_env().get("GODOT_SCREEN", "").strip()
+    quiet = ["--audio-driver", "Dummy"] if is_silent() else []
+    return quiet + (["--screen", str(int(screen) - 1)] if screen.isdigit() and int(screen) > 0 else [])
+
+
+def is_silent() -> bool:
+    return bool(os.environ.get("CLAUDECODE")) and not os.environ.get("GK_SOUND")
+
+
 def run_godot(args: list[str], name: str, timeout: int = 600, headless: bool = True) -> tuple[Path, list[str]]:
     """Run Godot with all output in a log file. Judge by the log, never the exit code."""
     godot = need_godot()
     (WORK / "logs").mkdir(parents=True, exist_ok=True)
     log = WORK / "logs" / f"{name}.log"
-    cmd = [godot, "--path", str(GAME)] + (["--headless"] if headless else []) + args
+    cmd = [godot, "--path", str(GAME)] + (["--headless"] if headless else on_screen()) + args
     with open(log, "w", encoding="utf-8", errors="replace") as fh:
         try:
-            subprocess.run(cmd, stdout=fh, stderr=subprocess.STDOUT, timeout=timeout, env=godot_env())
+            if "--verbose" in args:
+                suite.run_without_loads(cmd, fh, timeout, godot_env())
+            else:
+                subprocess.run(cmd, stdout=fh, stderr=subprocess.STDOUT, timeout=timeout, env=godot_env())
         except subprocess.TimeoutExpired:
             fh.write(f"\nERROR: gk timeout after {timeout}s\n")
     text = log.read_text(encoding="utf-8", errors="replace")
@@ -321,12 +359,12 @@ def cmd_doctor(a: argparse.Namespace) -> int:
     add("MEDIA_REMOTE", bool(remote), remote or "optional until you share GDD media: set in .env", required=False)
     if remote.startswith("rclone:"):
         add("rclone", bool(shutil.which("rclone")), shutil.which("rclone") or "needed for rclone: remotes")
-    for key, what in (("FAL_KEY", "fal.ai generation"), ("TRIPO_API_KEY", "Tripo3D meshes"),
-                      ("ELEVENLABS_API_KEY", "ElevenLabs audio"), ("HIGGSFIELD", "Higgsfield CLI")):
-        if key == "HIGGSFIELD":
-            add("higgsfield CLI", bool(shutil.which("higgsfield")), "optional", required=False)
-        else:
-            add(key, bool(env.get(key)), f"optional: {what}", required=False)
+    add("herdr", sessions.has_program(), "opens a session for each ticket" if sessions.has_program()
+        else "needed for /coordinator: https://herdr.dev. Without it: one session, one ticket at a time", required=False)
+    level = kit.load(ROOT)["real_level"]
+    add("the real level", bool(level["holds"]), level["name"] if level["holds"] else "not named yet: kit.json, real_level, once the game has one", required=False)
+    for key, what in (("FAL_KEY", "fal.ai: pictures, models, voices, sounds, video. Without it: found or own material"), ("ELEVENLABS_API_KEY", "ElevenLabs audio")):
+        add(key, bool(env.get(key)), f"optional: {what}", required=False)
     width = max(len(r[0]) for r in rows)
     for name, status, detail, _ in rows:
         print(f"{name:<{width}}  {status:<8} {detail}")
@@ -348,41 +386,197 @@ def cmd_setup(a: argparse.Namespace) -> int:
     return cmd_doctor(a)
 
 
+def shrink_pictures() -> bool:
+    """Has tools/textures.py put right how new pictures are stored. True: it changed something."""
+    r = sh(["uv", "run", str(ROOT / "tools/textures.py")])
+    said = [line for line in (r.stdout + r.stderr).splitlines() if line.strip()]
+    if r.returncode:
+        print("pictures not looked at:\n" + "\n".join(said[-5:]))
+        return False
+    changed = [line for line in said if line != "pictures ok" and not line.startswith("the same picture")]
+    for line in said if len(said) < 12 else said[:10] + [f"... {len(said) - 10} more"]:
+        print("  " + line)
+    return bool(changed)
+
+
 def cmd_import(a: argparse.Namespace) -> int:
     log, errors = run_godot(["--import"], "import")
+    if not os.environ.get("CI") and shrink_pictures():  # after it: Godot writes the settings of a new file, and takes the pictures out of a glb
+        log, errors = run_godot(["--import"], "import")
+    if any("Unrecognized UID" in line for line in errors):  # a file is gone, and what was imported before still named it. A real fault comes again
+        log, errors = run_godot(["--import"], "import")
     cache = GAME / ".godot/global_script_class_cache.cfg"
     if not cache.exists():
         errors.append("class cache was not written")
     return report(log, errors, "import ok")
 
 
+def import_if_stale() -> bool:
+    """Before a person plays: the game does not find new classes and assets itself. False: the import failed."""
+    why = stale.reasons(GAME)
+    if not why:
+        return True
+    print(f"importing first, Godot has not seen {len(why)} change(s): {', '.join(why[:3])}{' ...' if len(why) > 3 else ''}", flush=True)
+    return cmd_import(argparse.Namespace()) == 0
+
+
+def failures(log: str) -> list[str]:
+    """The failing tests of a GUT log with their file and what was wrong, from its summary; without one (it crashed), every line that failed."""
+    plain = re.sub(r"\x1b\[[0-9;]*m", "", log)
+    if "= Run Summary" not in plain:
+        return [line.strip() for line in plain.splitlines() if "[Failed]" in line or "FAILED:" in line]
+    out: list[str] = []
+    file, test, on = "", "", False
+    for line in plain.split("= Run Summary", 1)[1].split("\nTotals", 1)[0].splitlines():
+        if line.startswith("res://"):
+            file = line.strip()
+        elif line.startswith("- "):
+            test, on = line[2:].strip(), False
+        elif "[Failed]" in line:
+            on = True
+            out.append(f"{file} {test}: {line.split('[Failed]:', 1)[-1].strip()}")
+        elif on and re.match(r"\s+(\[\d+\]|at line)", line):
+            out.append("    " + line.strip())
+        elif line.strip():
+            on = False
+    return out
+
+
 def cmd_test(a: argparse.Namespace) -> int:
-    args = ["-s", "addons/gut/gut_cmdln.gd", "-gexit"]
+    """One file, the unit tests, the tool tests, or everything with the types. Everything is written on the commit."""
+    if a.tools:
+        return tool_tests()
+    if a.file or a.unit:
+        return run_tests(a)[0]
+    shared = main_checkout() / ".gk"
+    commit, why = ("", "") if os.environ.get("CI") else landing.commit_to_judge(ROOT)
+    if why:
+        print(f"this run will not count for a merge: {why}", flush=True)
+    code, summary = run_tests(a)
+    with ThreadPoolExecutor(2) as pool:
+        types, tools = pool.submit(cmd_check, a), pool.submit(tool_tests)
+    for name, more in (("types", types.result()), ("tool tests", tools.result())):
+        code = code or more
+        summary += f", {name} {'red' if more else 'ok'}"
+    if commit and not landing.unchanged(ROOT, commit):
+        print("this run does not count for a merge: files changed while it ran")
+    elif commit:
+        landing.keep(shared, commit, code == 0, summary)
+        sent = landing.send(ROOT, shared, commit)
+        print(f"written on commit {commit[:7]}" if sent else f"kept for commit {commit[:7]}, `gk land` writes it on GitHub after the push")
+    return code
+
+
+def tool_tests() -> int:
+    """Every tools/test_*.py in a process of its own."""
+    files = sorted((ROOT / "tools").glob("test_*.py"))
+    with ThreadPoolExecutor(max(4, min(8, (os.cpu_count() or 4) // 2))) as pool:
+        done = list(pool.map(lambda f: sh(["uv", "run", str(f)]), files))
+    red = [(f, r) for f, r in zip(files, done) if r.returncode]
+    for f, r in red:
+        print(f"FAIL {f.name}\n{(r.stdout + r.stderr)[-3000:]}")
+    print(f"tool tests: {len(files) - len(red)} of {len(files)} files ok")
+    return 1 if red or not files else 0
+
+
+def run_tests(a: argparse.Namespace) -> tuple[int, str]:
+    """(exit code, the result in a line)."""
     if a.file:
         f = a.file.replace("\\", "/")
         f = f.split("game/", 1)[-1] if "game/" in f else f
-        args.append("-gtest=" + (f if f.startswith("res://") else "res://" + f))
-    log, errors = run_godot(args, "test", timeout=a.timeout)
-    text = log.read_text(encoding="utf-8", errors="replace")
-    summary = [l for l in text.splitlines() if re.search(r"(Scripts|Tests|Passing|Failing|Asserts|Pending|Risky)\s", l)][-8:]
-    failed = [l.strip() for l in text.splitlines() if "[Failed]" in l or "FAILED:" in l]
-    passed = "All tests passed" in text
-    for l in summary:
-        print(l.strip())
+        shards = [[f if f.startswith("res://") else "res://" + f]] * a.times
+    else:
+        files = suite.test_files(folder="test/unit" if a.unit else "test")
+        count = max(2, min(4, (os.cpu_count() or 2) // 2))
+        shards = [["res://" + f for f in hand] for hand in suite.deal(files, suite.known_times(), count) if hand]
+    reports = [WORK / "logs" / f"times-{i + 1}.xml" for i in range(len(shards))]
+    for old in (WORK / "logs").glob("times-*.xml"):
+        old.unlink()
+
+    def run(i: int) -> tuple[Path, list[str]]:
+        # The empty -gconfig keeps .gutconfig.json from adding every test directory.
+        # --fixed-fps: the game clock runs as fast as the computer can, one 60th of a second per frame, instead of in real time.
+        # --verbose: names what is still in use at exit. That is red now and then, and cannot be asked for afterwards.
+        args = ["--verbose", "--fixed-fps", "60", "-s", "addons/gut/gut_cmdln.gd", "-gexit", "-gconfig=",
+                "-gpre_run_script=res://test/support/gut_hook.gd",
+                "-gpost_run_script=res://test/support/gut_last.gd", f"-gjunit_xml_file={reports[i].as_posix()}",
+                "-gtest=" + ",".join(shards[i])]
+        with turns.turn(main_checkout() / ".gk", lambda line: print(line, flush=True)):
+            return run_godot(args, "test" if len(shards) == 1 else f"test-{i + 1}", timeout=a.timeout)
+
+    with ThreadPoolExecutor(min(len(shards), 4)) as pool:
+        runs = list(pool.map(run, range(len(shards))))
+    totals: dict[str, int] = {}
+    failed: list[str] = []
+    errors: list[str] = []
+    left: list[str] = []
+    passed = True
+    for log, found_errors in runs:
+        text = log.read_text(encoding="utf-8", errors="replace")
+        for name, n in re.findall(r"^(Scripts|Tests|Passing Tests|Failing Tests|Asserts|Risky/Pending)\s+(\d+)", text, re.M):
+            totals[name] = totals.get(name, 0) + int(n)
+        failed += failures(text)
+        errors += found_errors
+        left += suite.left_at_exit(text)
+        passed = passed and "All tests passed" in text
+    scripts = sum(len(shard) for shard in shards)
+    if totals.get("Scripts", 0) != scripts:
+        errors.append(f"{totals.get('Scripts', 0)} of {scripts} test files ran")
+    for name, n in totals.items():
+        print(f"{name:<16}{n}")
+    spent = [suite.measured([r]) if r.exists() else [] for r in reports]
+    if not a.file:
+        print(f"{'Seconds':<16}{', '.join(f'{sum(s for _, s in files):.0f}' for files in spent)} (each process)")
+        errors += suite.miscounted(files, [f for spent_by in spent for f, _ in spent_by])
+        slowest = sorted((row for rows in spent for row in rows), key=lambda row: -row[1])[:5]
+        print(f"{'Slowest':<16}{', '.join(f'{Path(f).stem} {s:.0f}' for f, s in slowest)}")
+    summary = f"{totals.get('Passing Tests', 0)} of {totals.get('Tests', 0)} tests, {totals.get('Scripts', 0)} of {scripts} files"
     for l in failed[:30]:
         print("  " + l[:300])
+    logs = ", ".join(str(log) for log, _ in runs)
+    if a.times > 1:
+        green = [not e and "All tests passed" in log.read_text(encoding="utf-8", errors="replace") for log, e in runs]
+        print(f"{sum(green)} of {len(green)} runs green")
     if passed and not errors:
-        print(f"tests ok  log: {log}")
-        return 0
-    print(f"TESTS FAILED  log: {log}")
+        if a.save_times:
+            suite.save({f: s for files in spent for f, s in files})
+        if not a.file and not a.unit:
+            gdd_hood.keep(WORK, "test", {"suite_s": round(sum(s for by in spent for _, s in by)), "tests": totals.get("Tests", 0)})
+        print(f"tests ok  log: {logs}")
+        return 0, summary
+    print(f"TESTS FAILED  log: {logs}")
     for e in errors[:15]:
         print("  " + e[:300])
-    return 1
+    for one in left[:30]:
+        print("    " + one[:300])
+    return 1, summary
+
+
+def cmd_land(a: argparse.Namespace) -> int:
+    shared = main_checkout() / ".gk"
+    try:
+        landing.land(ROOT, shared, lambda line: print(line, flush=True))
+        code = 0
+    except landing.No as e:
+        print(f"NOT MERGED: {e}")
+        code = 1
+    cmd_minutes(a)
+    return code
+
+
+def cmd_minutes(a: argparse.Namespace) -> int:
+    try:
+        print(landing.minutes_line(landing.minutes(ROOT, main_checkout() / ".gk")))
+        return 0
+    except landing.No as e:
+        print(f"CI minutes: not known, {e}")
+        return 1
 
 
 def cmd_check(a: argparse.Namespace) -> int:
     """Parse and type check every script by loading it in a headless run."""
-    log, errors = run_godot(["-s", "res://tools/check_scripts.gd"], "check", timeout=180)
+    with turns.turn(main_checkout() / ".gk", lambda line: print(line, flush=True)):
+        log, errors = run_godot(["-s", "res://tools/check_scripts.gd"], "check", timeout=180)
     text = log.read_text(encoding="utf-8", errors="replace")
     m = re.search(r"GK_CHECK scripts=(\d+) failed=(\d+)", text)
     if not m:
@@ -393,6 +587,19 @@ def cmd_check(a: argparse.Namespace) -> int:
     return report(log, errors, f"check ok ({m.group(1) if m else '?'} scripts)")
 
 
+def release_gk() -> release.Gk:
+    return release.Gk(ROOT, GAME, load_env(), need_godot, on_screen, run_godot, import_if_stale, main_checkout() / ".gk")
+
+
+def cmd_release(a: argparse.Namespace) -> int:
+    if a.rough:
+        if not import_if_stale():
+            return 1
+        rough.show(release_gk(), main_checkout() / ".gk")
+        return 0
+    return release.main(a.version, release_gk(), a.rough_ok)
+
+
 def res_path(scene: str) -> str:
     s = scene.replace("\\", "/")
     if s.startswith("res://"):
@@ -400,15 +607,35 @@ def res_path(scene: str) -> str:
     return "res://" + (s.split("game/", 1)[-1] if "game/" in s else s)
 
 
+def for_a_person(argv: list[str]) -> list[str]:
+    """`gk run` with somebody at the keys is a playtest: sound, F11 and F12, and what they say is kept."""
+    before = argv[:argv.index("--")] if "--" in argv else argv
+    if argv[:1] != ["run"] or "-h" in before or "--help" in before or any(x.split("=")[0] == "--gpu" for x in before) or (os.environ.get("CLAUDECODE") and "--sound" not in before):
+        return argv
+    keep = [x for x in before[1:] if x != "--sound"]
+    return ["playtest"] + ([] if shutil.which("ffmpeg") else ["--no-record"]) + keep + argv[len(before):]
+
+
 def cmd_run(a: argparse.Namespace) -> int:
-    """Open a scene in a live window for a human. Returns immediately."""
+    """A silent window of a session's own. Returns immediately. Whoever plays gets a playtest instead (for_a_person)."""
     godot = need_godot()
+    if not import_if_stale():
+        return 1
     (WORK / "logs").mkdir(parents=True, exist_ok=True)
     log = open(WORK / "logs" / "run.log", "w", encoding="utf-8")
-    cmd = [godot, "--path", str(GAME)] + ([res_path(a.scene)] if a.scene else []) + (["--"] + a.args if a.args else [])
+    cmd = [godot, "--path", str(GAME)] + on_screen() + (["--gpu-index", str(a.gpu)] if a.gpu is not None else []) + ([res_path(a.scene)] if a.scene else []) + (["--"] + a.args if a.args else [])
     subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT, env=godot_env())
-    print(f"launched {a.scene or 'main scene'}  log: {WORK / 'logs' / 'run.log'}")
+    print(f"launched {a.scene or 'main scene'} without sound or comment keys (for the director: gk playtest)  log: {WORK / 'logs' / 'run.log'}")
     return 0
+
+
+def play_and_read(scene: list[str]) -> str:
+    """The log of a scene that measures something and closes by itself, in a window, while no tests run."""
+    with turns.alone(main_checkout() / ".gk", lambda line: print(line, flush=True)):
+        log, errors = run_godot([res_path(scene[0]), "--", *scene[1:]], "hood", timeout=180, headless=False)
+    if errors:
+        print(f"it says {len(errors)} errors, log: {log}\n  " + "\n  ".join(e[:300] for e in errors[:5]))
+    return log.read_text(encoding="utf-8", errors="replace")
 
 
 def cmd_capture(a: argparse.Namespace) -> int:
@@ -485,13 +712,16 @@ def cmd_worktree(a: argparse.Namespace) -> int:
     branch = f"task/{a.issue}-{slug}"
     if a.action == "add":
         base.mkdir(exist_ok=True)
-        r = sh(["git", "worktree", "add", str(path), "-b", branch], cwd=main)
+        sh(["git", "fetch", "-q", "origin", "main"], cwd=main)
+        ahead = sh(["git", "merge-base", "--is-ancestor", "HEAD", "origin/main"], cwd=main).returncode  # commits there that nobody pushed: keep them
+        r = sh(["git", "worktree", "add", "--no-track", str(path), "-b", branch, "HEAD" if ahead else "origin/main"], cwd=main)
         if r.returncode:
             print(r.stderr.strip())
             return 1
         cache = main / "game" / ".godot"
         if cache.exists():
             shutil.copytree(cache, path / "game" / ".godot", dirs_exist_ok=True)
+        sessions.note_session(path)
         print(f"worktree: {path}\nbranch:   {branch}")
         return 0
     sys.path.insert(0, str(Path(__file__).parent))
@@ -505,6 +735,65 @@ def cmd_worktree(a: argparse.Namespace) -> int:
     sh(["git", "worktree", "prune"], cwd=main)
     d = sh(["git", "branch", "-D" if a.force else "-d", branch], cwd=main)
     print(f"removed {path}; branch: {(d.stdout or d.stderr).strip()}")
+    return 0
+
+
+def cmd_who(a: argparse.Namespace) -> int:
+    text = sessions.who(main_checkout())
+    if text or not a.quiet:
+        print(text or "No session of this game runs in herdr.")
+    return 0
+
+
+def cmd_coordinator(a: argparse.Namespace) -> int:
+    main = main_checkout()
+    if a.wait or a.read:
+        if not sessions.has_program():
+            print("\n".join(sessions.missing()))
+            return 1
+        print(sessions.wait(a.wait) if a.wait else sessions.read(a.read))
+        return 0
+    if a.told:
+        sessions.knows(main, who(), now=True)
+        print("noted, it is not asked again on this computer")
+        return 0
+    try:
+        print(sessions.coordinate(main))
+        code = 0
+    except RuntimeError as e:
+        print(e)
+        code = 1
+    if not sessions.knows(main, who()):
+        print("FIRST TIME for this person: ask whether they know this way of working or want it explained (coordinator skill, 'The first time')")
+    return code
+
+
+def cmd_away(a: argparse.Namespace) -> int:
+    note = main_checkout() / ".gk" / "leaving"
+    try:
+        if a.leaving:
+            away.leaving(note)
+        if a.wait:
+            away.wait(a.wait == "away", lambda: away.look(note))
+        print(away.report(away.look(note)))
+    except RuntimeError as e:
+        print(e)
+        return 1
+    return 0
+
+
+def cmd_build(a: argparse.Namespace) -> int:
+    try:
+        if a.finish:
+            print(sessions.finish(main_checkout(), a.issue))
+        else:
+            env = load_env()
+            running = sessions.builders(main_checkout())
+            limit = away.limit(sessions.builder_limit(env), env, len(running), away.verdict(away.look(main_checkout() / ".gk" / "leaving"))[0], away.free_gb())
+            print(sessions.build(main_checkout(), a.issue, a.prompt or f"/implement {a.issue}", limit, a.effort, a.model))
+    except RuntimeError as e:
+        print(e)
+        return 1
     return 0
 
 
@@ -623,24 +912,22 @@ def cmd_media(a: argparse.Namespace) -> int:
     return 1 if failed else 0
 
 
+def judge_of(row: dict) -> str:
+    """Who gave the verdict on a take: `director`, `ai`, or nobody yet.
+
+    Rows from an older gamekit do not say. They count as the director's, except the agent's own checks."""
+    if row.get("state") == "candidate":
+        return ""
+    return row.get("judge") or ("ai" if str(row.get("reason", "")).startswith("Agent check") else "director")
+
+
 def cmd_ref(a: argparse.Namespace) -> int:
     ledger = DESIGN / "refs" / f"{a.section}.jsonl"
     rows = read_jsonl(ledger, "id")
     if a.action == "list":
         for r in rows.values():
             print(f"{r['id']:<24} {r['state']:<10} {r.get('kind', ''):<6} {r.get('file') or r.get('url', '')}"
-                  + (f"  -- {r['reason']}" if r.get("reason") else ""))
-        return 0
-    if a.action == "set":
-        if a.id not in rows:
-            sys.exit(f"No reference '{a.id}' in {ledger.name}. Known: {', '.join(rows) or 'none'}")
-        if a.state == "rejected" and not a.reason:
-            sys.exit("A rejection needs --reason with concrete evidence (what is wrong in the take).")
-        row = dict(rows[a.id], state=a.state, decided_by=who(), decided_at=now())
-        if a.reason:
-            row["reason"] = a.reason
-        append_jsonl(ledger, row)
-        print(f"{a.id} -> {a.state}")
+                  + (f"  [{judge_of(r)}]" if judge_of(r) else "") + (f"  -- {r['reason']}" if r.get("reason") else ""))
         return 0
     if a.action == "tag":
         missing = [i for i in a.ids if i not in rows]
@@ -650,10 +937,27 @@ def cmd_ref(a: argparse.Namespace) -> int:
             append_jsonl(ledger, dict(rows[i], entity=a.entity))
         print(f"{len(a.ids)} reference(s) -> compendium entry '{a.entity}'")
         return 0
+    if a.action == "set":
+        if a.id not in rows:
+            sys.exit(f"No reference '{a.id}' in {ledger.name}. Known: {', '.join(rows) or 'none'}")
+        if a.state == "rejected" and not a.reason:
+            sys.exit("A rejection needs --reason with concrete evidence (what is wrong in the take).")
+        if judge_of(rows[a.id]) == "director" and not a.director:
+            sys.exit(f"The director already judged '{a.id}' ({rows[a.id]['state']}). Only the director changes that: "
+                     "add --director when these are their words, or make a new take.")
+        row = dict(rows[a.id], state=a.state, decided_by=who(), decided_at=now(), judge="director" if a.director else "ai")
+        row.pop("reason", None)  # the old reason belongs to the old verdict
+        if a.reason:
+            row["reason"] = a.reason
+        append_jsonl(ledger, row)
+        print(f"{a.id} -> {a.state}")
+        return 0
     # add
     if a.id in rows:
         sys.exit(f"Reference id '{a.id}' already exists. Ids are stable; pick a new one (e.g. {a.id}-v2).")
     row: dict = {"id": a.id, "state": a.state, "kind": a.kind, "by": who(), "at": now()}
+    if a.state != "candidate":
+        row["judge"] = "director" if a.director else "ai"
     if a.source.startswith(("http://", "https://")):
         row["url"] = a.source
         row["kind"] = a.kind if a.kind != "auto" else "link"
@@ -731,6 +1035,11 @@ def cmd_gdd(a: argparse.Namespace) -> int:
     if a.action == "now":
         import gdd_now
         print(gdd_now.as_text(gdd_now.gather(gdd_site.load(ROOT, use_gh=not a.offline))))
+        import gdd_library
+        if left := gdd_library.unlanded(ROOT):
+            print("LIBRARY NOT COMMITTED (added in the page)\n" + "\n".join(left))
+        if due := feedback.due(ROOT):
+            print("RETROSPECTIVE\n  " + due)
         return 0
     if a.action == "serve":
         gdd_site.build(ROOT, media_cache(), use_gh=not a.offline)
@@ -739,7 +1048,7 @@ def cmd_gdd(a: argparse.Namespace) -> int:
             print(f"already served at http://127.0.0.1:{found[0]}/")
             return 0
         port = gdd_serve.free_port(main_checkout().resolve() == ROOT)
-        print(f"GDD page with voting at http://127.0.0.1:{port}/ (Ctrl+C stops)")
+        print(f"GDD page at http://127.0.0.1:{port}/ (Ctrl+C stops)")
         gdd_serve.main(port)
         return 0
     out = gdd_site.build(ROOT, media_cache(), use_gh=not a.offline)
@@ -748,12 +1057,12 @@ def cmd_gdd(a: argparse.Namespace) -> int:
         port, tabs = gdd_server()
         url = f"http://127.0.0.1:{port}/"
         if main_checkout().resolve() != ROOT:
-            print(f"this is the page of the worktree {ROOT.name}: it shows and votes on this folder's files")
+            print(f"this is the page of the worktree {ROOT.name}: it shows this folder's files")
         if tabs > 0:
             print(f"refreshed the open page at {url}")
             return 0
         webbrowser.open(url)
-        print(f"opened {url} (vote on takes in the page; votes go to the reference ledgers)")
+        print(f"opened {url}")
     return 0
 
 
@@ -762,7 +1071,7 @@ def cmd_editor(a: argparse.Namespace) -> int:
     godot = need_godot()
     (WORK / "logs").mkdir(parents=True, exist_ok=True)
     log = open(WORK / "logs" / "editor.log", "w", encoding="utf-8")
-    subprocess.Popen([godot, "--path", str(GAME), "--editor"], stdout=log, stderr=subprocess.STDOUT, env=godot_env())
+    subprocess.Popen([godot, "--path", str(GAME), "--editor"] + on_screen(), stdout=log, stderr=subprocess.STDOUT, env=godot_env())
     note = f"  MCP port {gdai_ports()[0]}" if GDAI.exists() else ""
     print(f"editor launched{note}  log: {WORK / 'logs' / 'editor.log'}")
     return 0
@@ -819,6 +1128,10 @@ def cmd_blender(a: argparse.Namespace) -> int:
                        capture_output=True, text=True, encoding="utf-8", errors="replace")
     lines = [l for l in r.stdout.splitlines() if l.startswith("GK ")]
     print("\n".join(l[3:] for l in lines) if lines else (r.stdout[-2000:] + r.stderr[-2000:]))
+    broke = r.stderr.find("Traceback") if "Traceback" in r.stderr else -1
+    if lines and broke >= 0:  # it got part of the way
+        print("SCRIPT FAILED\n" + r.stderr[broke:][-2000:])
+        return 1
     return 0 if lines else 1
 
 
@@ -945,14 +1258,22 @@ def main() -> int:
     sub.add_parser("doctor", help="check tools, paths and keys").set_defaults(fn=cmd_doctor)
     sub.add_parser("setup", help="first-time setup on this machine").set_defaults(fn=cmd_setup)
     sub.add_parser("import", help="Godot import pass (needed in a fresh checkout or worktree)").set_defaults(fn=cmd_import)
-    s = sub.add_parser("test", help="run the GUT suite, or one test file")
+    s = sub.add_parser("test", help="everything with types and tool tests, written on the commit; or one test file")
     s.add_argument("file", nargs="?")
     s.add_argument("--timeout", type=int, default=300)
+    s.add_argument("--times", type=int, default=1, help="with a file: so many times, a few side by side, to find what fails now and then")
+    s.add_argument("--unit", action="store_true", help="only test/unit, no scene is played: what CI runs for a pull request")
+    s.add_argument("--tools", action="store_true", help="only the tests of the tools (tools/test_*.py)")
+    s.add_argument("--save-times", action="store_true", help="write how long each file took to tools/suite_times.json, which balances the next runs")
     s.set_defaults(fn=cmd_test)
+    sub.add_parser("land", help="merge the pull request of this branch, when the suite here and CI are green").set_defaults(fn=cmd_land)
+    sub.add_parser("minutes", help="GitHub minutes CI used this month, estimated from its runs").set_defaults(fn=cmd_minutes)
     sub.add_parser("check", help="parse and type check all GDScript").set_defaults(fn=cmd_check)
     s = sub.add_parser("run", help="open a scene in a live window (for humans)")
     s.add_argument("scene", nargs="?")
     s.add_argument("args", nargs="*", help="user args passed to the scene, after --")
+    s.add_argument("--sound", action="store_true", help="for the director: the same as gk playtest, with sound, F11 and F12")
+    s.add_argument("--gpu", type=int, help="which graphics card, 0 is the first: one built into the processor stands in for a weak computer")
     s.set_defaults(fn=cmd_run)
     s = sub.add_parser("capture", help="record a scene: stills, contact sheet, clip, audio")
     s.add_argument("scene")
@@ -965,6 +1286,11 @@ def main() -> int:
     s.add_argument("--keep-frames", action="store_true")
     s.add_argument("args", nargs="*", help="user args passed to the scene, after --")
     s.set_defaults(fn=cmd_capture)
+    s = sub.add_parser("release", help="a checked Windows build as a zip in .gk/release/; puts nothing online")
+    s.add_argument("version", nargs="?", help="like 0.1.0")
+    s.add_argument("--rough", action="store_true", help="only list what in the game is still a plain shape or has no picture, with place and ticket; builds nothing")
+    s.add_argument("--rough-ok", metavar="WHY", help="build although that list is not empty, and why that is all right")
+    s.set_defaults(fn=cmd_release)
     sub.add_parser("labels", help="create the gamekit label set on GitHub").set_defaults(fn=cmd_labels)
     s = sub.add_parser("worktree", help="task worktrees on a short path")
     s.add_argument("action", choices=["add", "remove", "list"])
@@ -972,6 +1298,25 @@ def main() -> int:
     s.add_argument("slug", nargs="?")
     s.add_argument("--force", action="store_true")
     s.set_defaults(fn=cmd_worktree)
+    s = sub.add_parser("who", help="which sessions work on this game, on what, and which files two of them change")
+    s.add_argument("--quiet", action="store_true", help="print nothing when no session runs (for the start hook)")
+    s.set_defaults(fn=cmd_who)
+    s = sub.add_parser("coordinator", help="make this session the one that hands out the work; says what is missing for it")
+    s.add_argument("--wait", metavar="NAME", help="return when that session stops")
+    s.add_argument("--read", metavar="NAME", help="the last lines of its terminal")
+    s.add_argument("--told", action="store_true", help="this person knows how we work here: do not ask again")
+    s.set_defaults(fn=cmd_coordinator)
+    s = sub.add_parser("away", help="is the person away from this computer? Then more builders may run")
+    s.add_argument("--wait", choices=["away", "back"], help="return only when that is so")
+    s.add_argument("--leaving", action="store_true", help="they said that they leave: holds until mouse or keyboard is used again, also with music on")
+    s.set_defaults(fn=cmd_away)
+    s = sub.add_parser("build", help="start a session in herdr on the task folder of an issue")
+    s.add_argument("issue")
+    s.add_argument("--prompt", help="what it is told; default: /implement <issue>")
+    s.add_argument("--effort", choices=sessions.EFFORTS, default=sessions.DEFAULT_EFFORT, help="how long it thinks: medium for most, high or xhigh for hard ones")
+    s.add_argument("--model", default="", help="another model than usual, as `claude --model` takes it; only when the director asked for it")
+    s.add_argument("--finish", action="store_true", help="close the session it started, once that landed its work")
+    s.set_defaults(fn=cmd_build)
     s = sub.add_parser("media", help="sync GDD media with the shared remote")
     s.add_argument("action", choices=["status", "push", "pull"])
     s.set_defaults(fn=cmd_media)
@@ -982,6 +1327,7 @@ def main() -> int:
     r.add_argument("id")
     r.add_argument("source", help="file path or URL")
     r.add_argument("--state", choices=STATES, default="candidate")
+    r.add_argument("--director", action="store_true", help="the state is the director's own verdict")
     r.add_argument("--kind", default="auto")
     for k in ("caption", "prompt", "provider", "model", "parent", "job"):
         r.add_argument("--" + k)
@@ -995,6 +1341,7 @@ def main() -> int:
     r.add_argument("id")
     r.add_argument("state", choices=STATES)
     r.add_argument("--reason")
+    r.add_argument("--director", action="store_true", help="these are the director's own words, not an AI verdict")
     r = rs.add_parser("list")
     r.add_argument("section")
     s.set_defaults(fn=cmd_ref)
@@ -1006,9 +1353,11 @@ def main() -> int:
     s.add_argument("--section")
     s.set_defaults(fn=cmd_snapshot)
     s = sub.add_parser("gdd", help="build (and open) the interactive GDD page")
-    s.add_argument("action", choices=["build", "open", "serve", "now"], help="now: what waits for a person, is being built and comes next, as text")
+    s.add_argument("action", choices=["build", "open", "serve", "now"], help="now: what waits for the director, is being built and comes next, as text")
     s.add_argument("--offline", action="store_true", help="skip GitHub issue lookup")
     s.set_defaults(fn=cmd_gdd)
+    import gdd_library
+    gdd_library.cli(sub)
     sub.add_parser("editor", help="open the Godot editor on this checkout").set_defaults(fn=cmd_editor)
     s = sub.add_parser("gdai", help="optional Godot MCP plugin (own licence per person)")
     s.add_argument("action", choices=["install", "configure"])
@@ -1028,7 +1377,57 @@ def main() -> int:
     s.add_argument("--editor", choices=["auto", "krita", "paint", "default"], default="auto")
     s.set_defaults(fn=cmd_markup)
 
+    s = sub.add_parser("playtest", help="play and comment; a session gets it all afterwards: gk playtest -h", add_help=False)
+    s.add_argument("rest", nargs=argparse.REMAINDER)
+
+    s = sub.add_parser("feedback", help="what the director said and what went wrong, counted: gk feedback -h", add_help=False)
+    s.add_argument("rest", nargs=argparse.REMAINDER)
+
+    s = sub.add_parser("patch", help="draft a version's patch notes from the merged pull requests: gk patch -h", add_help=False)
+    s.add_argument("rest", nargs=argparse.REMAINDER)
+
+    s = sub.add_parser("site", help="build the website in .gk/site and open it; puts nothing online: gk site -h", add_help=False)
+    s.add_argument("rest", nargs=argparse.REMAINDER)
+
+    s = sub.add_parser("publish", help="build and check a version; with the director's yes also upload it, download it again and play it: gk publish -h", add_help=False)
+    s.add_argument("rest", nargs=argparse.REMAINDER)
+
+    s = sub.add_parser("unpublish", help="take a version back: gk unpublish <version>", add_help=False)
+    s.add_argument("rest", nargs=argparse.REMAINDER)
+
+    s = sub.add_parser("hood", help="what was made faster, smaller and simpler, and how the game stands: gk hood -h", add_help=False)
+    s.add_argument("rest", nargs=argparse.REMAINDER)
+
+    s = sub.add_parser("brief", help="does every path in the brief of a review gate open")
+    s.add_argument("issue", type=int)
+    s.set_defaults(fn=lambda a: brief_check.main(ROOT, media_cache(), a.issue))
+
+    s = sub.add_parser("trace", help="where an asset, a reference or a thing came from: gk trace -h", add_help=False)
+    s.add_argument("rest", nargs=argparse.REMAINDER)
+
+    s = sub.add_parser("cost", help="what pictures, voices, sounds, 3D models and video cost, from the receipts: per week, model and ticket", add_help=False)
+    s.add_argument("rest", nargs=argparse.REMAINDER)
+
     argv = sys.argv[1:]
+    if argv[:1] == ["cost"]:
+        return cost.main(argv[1:], checkouts())
+    if argv[:1] == ["trace"]:
+        return trace_refs.main(argv[1:], ROOT, media_cache(), judge_of)
+    if argv[:1] in (["patch"], ["site"]):
+        return patch.main(argv, ROOT, main_checkout())
+    if argv[:1] in (["publish"], ["unpublish"]):
+        return publish.main(argv, release_gk(), main_checkout())
+    if argv[:1] == ["feedback"]:
+        return feedback.main(argv[1:], ROOT)
+    if argv[:1] == ["hood"]:
+        if argv[1:2] == ["measure"] and "--no-game" not in argv and not import_if_stale():
+            return 1
+        return gdd_hood.main(argv[1:], ROOT, WORK, play_and_read)
+    argv = for_a_person(argv)
+    if argv[:1] == ["playtest"]:
+        if "--gk-playtest-drive" not in argv:
+            os.environ["GK_SOUND"] = "1"  # the director plays it, also when a session starts it
+        return playtest.main(argv[1:], playtest.Gk(ROOT, Path(os.environ.get("GK_PLAYTEST_BASE") or main_checkout() / ".gk" / "playtest"), GAME, need_godot, on_screen, res_path, godot_env, import_if_stale))
     extra: list[str] = []
     if "--" in argv:
         i = argv.index("--")
@@ -1036,6 +1435,8 @@ def main() -> int:
     a = p.parse_args(argv)
     if hasattr(a, "args"):
         a.args = list(a.args) + extra
+    if a.cmd == "release" and bool(a.version) == a.rough:
+        p.error("release needs a version, or --rough")
     if a.cmd == "gdai" and a.action == "install" and not a.zip:
         p.error("gdai install needs the path to the plugin zip")
     if a.cmd == "worktree" and a.action != "list" and not (a.issue and a.slug):

@@ -25,3 +25,7 @@ func _physics_process(delta: float) -> void:
 	_subject.rotation.y = _time * _settings.spin_speed
 	_subject.position.y = 1.0 + sin(_time * 2.0) * _settings.bob_height
 	_subject.scale = Vector3.ONE * _settings.size
+
+
+func how() -> String:
+	return "EXAMPLE.     1, 2: warm or cold     F2: the thing, on or off     Sliders on the right, F5 saves them"

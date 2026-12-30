@@ -15,7 +15,7 @@ Each ticket has one tier label. The tier is a floor and a ceiling.
 2. Do not exceed the tier. A shader on a T0 ticket is a defect. If a thing is trivially better one tier up, say so in the report. Do not build it.
 3. Exception: a section with `feel_critical: true` (issue label `feel-critical`) can go past its tier early in feel only: timing, response, camera, input. Not in art.
 4. Polish in passes. The full core loop reaches T0, then T1, before non-feel-critical work goes to T2.
-5. Above T0, visual and audio work needs an accepted reference (`/reference`). No reference, no ticket.
+5. Above T0, visual and audio work needs an accepted reference (`/reference`). AI may accept one that follows the agreed direction (`design/direction.md`).
 6. Judge a tier at gameplay distance, with the game camera, at normal speed.
 
 ## Per craft

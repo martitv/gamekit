@@ -1,0 +1,24 @@
+/* The public page. Give it the look of the game: fonts go in site/fonts/ and are named here. */
+:root{color-scheme:dark;--back:#14161a;--text:#d5d9e0;--head:#fff;--faint:#98a0ad;--link:#8fc1ff;--button:#2b5fa8;--line:#2c313a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--back);color:var(--text);font:18px/1.5 system-ui,sans-serif}
+h1,h2,h3{color:var(--head);line-height:1.15;margin:0}
+h1{font-size:50px}h2{font-size:32px;margin:56px 0 16px}h3{font-size:22px;font-weight:600}
+a{color:var(--link)}a:focus-visible,video:focus-visible{outline:3px solid var(--link)}
+main,header,footer{max-width:1000px;margin:0 auto;padding:0 20px}
+header{display:flex;gap:24px;align-items:baseline;padding-top:16px;padding-bottom:16px}
+header .name{font-weight:700;font-size:24px;color:var(--head);text-decoration:none;margin-right:auto}
+footer{padding-top:56px;padding-bottom:40px;color:var(--faint);font-size:16px}
+p{margin:0 0 14px;max-width:68ch}ul{margin:0 0 14px;padding-left:22px}
+video,.picture{display:block;width:100%;height:auto;aspect-ratio:16/9;background:#000}
+.lead{font-size:22px;margin:10px 0 22px}.note{color:var(--faint)}
+.get{display:inline-block;background:var(--button);color:#fff;font-weight:700;font-size:20px;padding:12px 22px;text-decoration:none}
+.get.off{background:var(--line);color:var(--text)}
+dl{display:grid;grid-template-columns:minmax(110px,max-content) 1fr;gap:6px 20px;margin:0}dt{font-weight:700;color:var(--head)}dd{margin:0}
+.entry{display:grid;grid-template-columns:64px 1fr;gap:16px;padding:18px 0;border-top:1px solid var(--line)}.entry.bare{display:block}
+.entry>img{width:64px;height:64px;object-fit:contain}
+.entry ul{margin-top:6px}.entry video,.entry .picture{margin-top:10px;max-width:720px}
+table{border-collapse:collapse;margin:6px 0 10px}td{padding:2px 16px 2px 0;vertical-align:top}
+.waits{border:2px dashed var(--link);color:var(--link);padding:8px 12px;margin-top:10px}
+.short{white-space:nowrap}.old{color:var(--faint)}.new{color:var(--head);font-weight:700}
+@media(max-width:600px){body{font-size:17px}h1{font-size:38px}h2{font-size:28px;margin-top:44px}.entry{grid-template-columns:44px 1fr;gap:12px}.entry>img{width:44px;height:44px}dl{grid-template-columns:minmax(80px,34%) 1fr}}

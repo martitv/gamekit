@@ -44,7 +44,7 @@ class MediaTest(unittest.TestCase):
 
     def add(self, ref_id: str, source: str) -> None:
         self.run_quiet(gk.cmd_ref, action="add", section="boss", id=ref_id, source=source, state="candidate",
-                       kind="auto", **dict.fromkeys(FIELDS))
+                       kind="auto", director=False, **dict.fromkeys(FIELDS))
 
     def file_of(self, ref_id: str) -> Path:
         return self.cache / gk.read_jsonl(gk.DESIGN / "refs" / "boss.jsonl", "id")[ref_id]["file"]
@@ -115,6 +115,20 @@ class MediaTest(unittest.TestCase):
         model.write_text("v1")
         self.media("push")
         self.assertEqual((self.far / "sources/boss.glb").read_text(), "v2")
+
+
+class LedgerTest(unittest.TestCase):
+    def test_no_two_entries_share_a_file(self) -> None:
+        """Also in `gk check`, which CI skips for a change of only design/."""
+        self.assertEqual(gk.ledger_errors(), [])
+
+
+class GutSummaryTest(unittest.TestCase):
+    def test_a_failure_names_its_test(self) -> None:
+        log = ("\x1b[31m    [Failed]:  \x1b[0mearlier in the log\n= Run Summary\n==\nres://test/a/test_x.gd\n\x1b[0m- test_y\n"
+               "\x1b[31m    [Failed]:  \x1b[0mUnexpected Errors:\n    [1] <engine-0>Parameter is null.\n          at line 77\n\nTotals\n------\n")
+        self.assertEqual(gk.failures(log), ["res://test/a/test_x.gd test_y: Unexpected Errors:", "    [1] <engine-0>Parameter is null.", "    at line 77"])
+        self.assertEqual(gk.failures("x\n  [Failed]: no summary, it crashed\n"), ["[Failed]: no summary, it crashed"])
 
 
 if __name__ == "__main__":

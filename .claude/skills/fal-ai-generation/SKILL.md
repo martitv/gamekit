@@ -1,36 +1,23 @@
 ---
 name: fal-ai-generation
-description: "Generate or edit images, video, audio, 3D and material maps through the fal.ai MCP or the bundled queue client - model discovery, uploads, submit, recovery, download. Use for any fal.ai job. Usage: /fal-ai-generation <section> <asset>"
+description: "Paid generation of images, video, audio, meshes and material maps through fal.ai: model discovery, cost, submit, recovery, download. Needs FAL_KEY and the director's yes in design/direction.md. Usage: /fal-ai-generation <section> <asset>"
 ---
 
-Input: the brief and an accepted reference (`gk ref list <section>`). `gk` = `uv run tools/gk.py`. Use the fal MCP when it is connected. Use [scripts/fal_job.py](scripts/fal_job.py) for local uploads and queue recovery.
+It costs the person's own money. "Paid generation" in `design/direction.md` says whether you may, and up to how much on one ticket. Nothing written there yet: ask once, write the answer there. Only models whose page says "Commercial use". Look up the price first, write the cost of each batch on the ticket; at the limit, or when more money does not make it better, stop and ask.
 
-Sub-files: [MCP tools and recovery](references/mcp-workflow.md), [setup](references/setup.md), [example task](examples/WALKTHROUGH.md).
+**No `FAL_KEY` in `.env`, or no yes:** step aside, do not stop the ticket. Pictures: photos and art with a free licence, a paintover by script, a plan as SVG. Models: Blender by script. Sounds: free recordings and synthesis. Say on the ticket what would be better with it.
 
-## Steps
+`gk` = `uv run tools/gk.py`. Use the fal MCP when it is connected, else [scripts/fal_job.py](scripts/fal_job.py), which also uploads local files. More: [MCP tools and recovery](references/mcp-workflow.md), [setup](references/setup.md), [meshes](mesh.md), [**which image model**](images.md): one to explore, one for the pick.
 
-1. Model: keep the model the user or task chose. Else run `recommend_model` with the task, then `get_model_schema` for the endpoint.
-2. Cost: run `get_pricing` for the batch. State the cost before you submit. Do not ask again for work already approved.
-3. Inputs: upload only the references the task needs. Build arguments from the live schema.
-4. Submit: `submit_job` for long jobs, `run_model` for images. Save endpoint, request id, status and result URLs and inputs at once to `.gk/jobs/fal/<name>/`.
-5. Wait: `check_job`, then `get_job_result`. Download the outputs.
-6. Review each output at full size against the brief.
-7. Register: `gk ref add <section> <id> <file> --provider fal --model <endpoint> --job <request id> --prompt "<prompt>"`. Reject with a reason.
+1. `recommend_model`, `get_model_schema`, `get_pricing`. Build the arguments from the live schema: field names differ per endpoint, ids change.
+2. Upload only what the task needs. 3-4 candidates at most. No extras (web search, background removal, more views).
+3. Save endpoint, request id and inputs in `.gk/jobs/fal/<name>/` the moment they come back.
+4. Waiting is `check_job`. A timeout, `processing`, `IN_QUEUE` or `IN_PROGRESS` never allows a second submit. No request id: look in the account history first.
+5. Download, look at each at full size, then `gk ref add <section> <id> <file> --provider fal --model <endpoint> --job <request id> --prompt "<prompt>"`. Reject with a reason.
 
-## Output
-
-`.gk/jobs/fal/<name>/`: prompt, source hashes, model id, request id, downloads, verdict per output.
-
-## Gotchas
-
-- Field names differ per endpoint (`image_urls`, `image_url`, `aspect_ratio`, `image_size`, `resolution`, duration).
-- Similar names on different providers are different endpoints. A default in an old script is not a choice.
-- Do not add extras the task did not ask for: web search, background removal, extra views, video.
-- The hosted MCP cannot read a local path. Upload with the helper. Pass the URL.
-- `processing`, `IN_QUEUE` and `IN_PROGRESS` mean wait. A wait timeout does not permit a resubmit.
-- No request id returned: check the request history before a new submit.
-- A `COMPLETED` result can contain a provider error.
-- The helper writes one receipt per job. An existing receipt blocks a second submit. `--help` and `submit --dry-run` cost nothing.
-- Never print keys. No keys or signed links in reports.
-- Run the helper from the repo root: `uv run .claude/skills/fal-ai-generation/scripts/fal_job.py <command>`. It declares its own dependencies. `--out` is the task folder for `submit` and `upload`.
-- An edit model keeps the rendering style of its input. Edits change content, not style. Two near-identical results mean stop.
+- Helper from the repo root: `uv run .claude/skills/fal-ai-generation/scripts/fal_job.py <command>`. One receipt per job; an existing one blocks a second submit. `--help` and `submit --dry-run` cost nothing.
+- `COMPLETED` can still hold a provider error.
+- The hosted MCP cannot read a local path.
+- An edit model keeps the rendering of its input: edits change content, not style. Style words in an edit prompt redesign the thing. Two near-identical results mean stop.
+- `fal-ai/patina/material` makes maps from text, `fal-ai/patina` from a picture.
+- Never print a key or a signed link.

@@ -2,8 +2,12 @@
 *.png binary
 *.jpg binary
 *.glb binary
+*.mp4 binary
 # append-only ledgers: both sides' lines survive a merge, last line per key wins
 design/media.jsonl merge=union
 design/refs/*.jsonl merge=union
 design/devlog/*.jsonl merge=union
+design/feedback.jsonl merge=union
+design/hood.jsonl merge=union
+site/approvals.jsonl merge=union
 game/project.godot filter=gklocal

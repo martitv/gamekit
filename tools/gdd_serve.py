@@ -1,10 +1,8 @@
-"""Local GDD server: serves design/ and takes the person's votes on references.
+"""Local GDD server: serves design/, takes the director's veto on what AI decided and what they add to the Library, and starts a playtest.
 
-`gk gdd open` starts it in the background on 127.0.0.1 and opens the page. A vote runs
-`gk ref set <ledger> <id> <state> --reason <text>` and rebuilds the page offline, so the ledger stays
-the only record and a session sees votes with `gk ref list`.
+`gk gdd open` starts it in the background on 127.0.0.1 and opens the page. It has no votes: the director judges in the game.
 
-Every checkout has a server of its own, so a page shows, and a vote changes, the files of one folder:
+Every checkout has a server of its own, so a page shows, and changes, the files of one folder:
 the main checkout takes port 8765, a task worktree (or another game) the next free one.
 """
 
@@ -12,9 +10,7 @@ from __future__ import annotations
 
 import json
 import os
-import re
 import socket
-import subprocess
 import sys
 import threading
 import time
@@ -33,18 +29,18 @@ from gk import media_cache  # noqa: E402
 MEDIA = media_cache()  # in the main checkout: a task worktree has no media of its own
 PORT = 8765
 PORTS = range(PORT, PORT + 30)
-STATES = {"candidate", "selected", "accepted", "rejected"}
-SAFE = re.compile(r"^[A-Za-z0-9._-]{1,80}$")
 SITE = DESIGN / ".site" / "index.html"
 TICK = 0.5  # seconds between build checks on a live page connection
-CODE = tuple(Path(__file__).resolve().parent / n for n in ("gdd_serve.py", "gdd_site.py", "gdd_feed.py", "gdd_now.py",
-                                                        "gdd_page/page.html", "gdd_page/page.css", "gdd_page/page.js"))
+CODE = tuple(Path(__file__).resolve().parent / n for n in ("gdd_serve.py", "gdd_site.py", "gdd_feed.py", "gdd_now.py", "gdd_show.py", "gdd_decided.py", "gdd_play.py",
+                                                        "gdd_page/page.html", "gdd_page/page.css", "gdd_page/page.js", "gdd_page/stage.js",
+                                                        "gdd_library.py", "gdd_page/library.js", "gdd_page/library.css"))
 tabs = 0  # open pages, counted by live connection: browsers throttle polling in hidden tabs
 tabs_lock = threading.Lock()
 
 
 def code_version() -> list[int]:
-    return [p.stat().st_mtime_ns for p in CODE]
+    """0 for a file that is gone: a server whose own code was removed is old, and has to live to say so."""
+    return [p.stat().st_mtime_ns if p.exists() else 0 for p in CODE]
 
 
 STARTED_WITH = code_version()
@@ -143,6 +139,20 @@ class Handler(SimpleHTTPRequestHandler):
         local = DESIGN / "media"
         return str(MEDIA / full.relative_to(local)) if full.is_relative_to(local) else str(full)
 
+    def end_headers(self) -> None:
+        if getattr(self, "path", "").startswith("/media/"):  # files people dropped in: shown as what their name says, never run as a page
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Content-Security-Policy", "sandbox")
+        super().end_headers()
+
+    def _foreign(self, need_origin: bool) -> bool:
+        """A request that does not come from this page on this machine: another site in the browser, or a name that points here."""
+        port = self.server.server_address[1]
+        ours = {f"127.0.0.1:{port}", f"localhost:{port}"}
+        origin = self.headers.get("Origin")
+        return self.headers.get("Host", "") not in ours or (origin is None and need_origin) or (
+            origin is not None and origin not in {f"http://{h}" for h in ours})
+
     def _json(self, code: int, body: dict) -> None:
         data = json.dumps(body).encode()
         self.send_response(code)
@@ -150,6 +160,20 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
         self.wfile.write(data)
+        if code >= 400:
+            self._linger()
+
+    def _linger(self) -> None:
+        """Refused before its body was read: closing now resets the connection, and the page never sees why. Let it finish."""
+        try:
+            self.wfile.flush()
+            self.connection.shutdown(socket.SHUT_WR)
+            self.connection.settimeout(1)
+            for _ in range(64):
+                if not self.connection.recv(1 << 16):
+                    break
+        except OSError:
+            pass
 
     def do_GET(self) -> None:
         if self.path in ("/", "/index.html"):
@@ -168,6 +192,10 @@ class Handler(SimpleHTTPRequestHandler):
             return
         if self.path == "/api/live":
             self._live()
+            return
+        if self.path == "/api/play":
+            import gdd_play
+            self._json(200, gdd_play.state(ROOT))
             return
         super().do_GET()
 
@@ -196,57 +224,51 @@ class Handler(SimpleHTTPRequestHandler):
                 tabs -= 1
 
     def do_POST(self) -> None:
+        if self._foreign(need_origin=self.path != "/api/stop"):  # gk stops a server without a page
+            self._json(403, {"ok": False, "msg": "only this page, on this machine, changes files"})
+            return
+        if self.path in ("/api/seen", "/api/veto"):
+            self._decided()
+            return
+        if self.path == "/api/play":
+            import gdd_play
+            if (body := self._body()) is not None:
+                self._json(*gdd_play.start(ROOT, body.get("run")))
+            return
         if self.path == "/api/stop":
             self._json(200, {"ok": True})
             threading.Thread(target=self.server.shutdown, daemon=True).start()
             return
-        if self.path != "/api/vote":
-            self._json(404, {"ok": False, "msg": "unknown endpoint"})
+        if urlsplit(self.path).path == "/api/library":
+            import gdd_library
+            gdd_library.handle(self, DESIGN, ROOT)
             return
+        self._json(404, {"ok": False, "msg": "unknown endpoint"})
+
+    def _body(self) -> dict | None:
+        """The JSON the page sent. None: it was not that, and has been refused."""
         try:
-            body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
-        except json.JSONDecodeError:
-            self._json(400, {"ok": False, "msg": "bad json"})
-            return
-        ledger, rid, state = body.get("ledger", ""), body.get("id", ""), body.get("state", "")
-        reason = str(body.get("reason", "")).strip()[:500]
-        if not (SAFE.match(ledger) and SAFE.match(rid) and state in STATES):
-            self._json(400, {"ok": False, "msg": "bad vote"})
-            return
-        if not reason and _current_state(ledger, rid) == state:
-            self._json(200, {"ok": True, "msg": f"already {state}"})
-            return
-        if state == "rejected" and not reason:
-            reason = "Thumbs down in the GDD page (no reason given)"
-        cmd = [sys.executable, str(ROOT / "tools" / "gk.py"), "ref", "set", ledger, rid, state]
-        if reason:
-            cmd += ["--reason", f"Human (GDD page): {reason}"]
-        r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace")
-        if r.returncode != 0:
-            self._json(400, {"ok": False, "msg": (r.stderr or r.stdout).strip()[-300:]})
-            return
+            body = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length", 0)), 20000)) or b"{}")
+        except (json.JSONDecodeError, ValueError):
+            body = None
+        if not isinstance(body, dict) or not self.headers.get("Content-Type", "").startswith("application/json"):
+            self._json(400, {"ok": False, "msg": "bad request"})
+            return None
+        return body
+
+    def _decided(self) -> None:
+        """The Seen button and the veto (gdd_decided.py); then the page is built again."""
+        import gdd_decided
         import gdd_site
+        body = self._body()
+        if body is None:
+            return
+        code, got = gdd_decided.answer(ROOT, self.path, body)
         try:
             gdd_site.build(ROOT, MEDIA, use_gh=False)
-        except Exception as e:  # the vote is saved; a failed rebuild only means a stale page
-            self._json(200, {"ok": True, "msg": f"saved; rebuild failed: {e}"})
-            return
-        self._json(200, {"ok": True, "msg": r.stdout.strip()})
-
-
-def _current_state(ledger: str, rid: str) -> str:
-    """Latest state of one take in a ledger (last line wins)."""
-    path = DESIGN / "refs" / f"{ledger}.jsonl"
-    state = ""
-    if path.exists():
-        for line in path.read_text(encoding="utf-8").splitlines():
-            try:
-                row = json.loads(line)
-            except json.JSONDecodeError:
-                continue
-            if row.get("id") == rid:
-                state = row.get("state", state)
-    return state
+        except Exception as e:  # what was asked is done; a failed rebuild only means a stale page
+            got["msg"] = f'{got.get("msg", "")}; rebuild failed: {e}'
+        self._json(code, got)
 
 
 def main(port: int = PORT) -> None:

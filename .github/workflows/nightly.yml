@@ -1,0 +1,54 @@
+name: Nightly
+
+# Everything, on Linux, when main changed since the last green night. Red: an issue with P0, or a comment on the open one.
+on:
+  schedule:
+    - cron: "17 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+  issues: write
+
+env:
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  test:
+    name: everything
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Changed since the last green night
+        id: main
+        shell: bash
+        run: |
+          last=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/nightly.yml/runs?branch=main&status=success&per_page=1" --jq '.workflow_runs[0].head_sha // ""' || true)
+          echo "last green: ${last:-none}, now: $GITHUB_SHA"
+          if [ "$GITHUB_EVENT_NAME" = schedule ] && [ "$last" = "$GITHUB_SHA" ]; then echo "same=true" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/checkout@v4
+        if: steps.main.outputs.same != 'true'
+      - uses: astral-sh/setup-uv@v5
+        if: steps.main.outputs.same != 'true'
+      - uses: ./.github/actions/godot
+        if: steps.main.outputs.same != 'true'
+        with:
+          version: 4.8-stable  # Keep in sync with ci.yml and config/features in game/project.godot.
+      - name: Types, tool tests, whole suite
+        if: steps.main.outputs.same != 'true'
+        timeout-minutes: 20
+        shell: bash
+        run: uv run tools/gk.py test --timeout 900 2>&1 | tee night.txt  # for each process; only there for a hang
+      - name: Logs
+        if: failure()
+        run: tail -n 200 .gk/logs/*.log
+      - name: Tell it in an issue
+        if: failure()
+        shell: bash
+        run: |
+          title="The nightly run is red"
+          { echo "main at $GITHUB_SHA: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"; echo '```'; tail -n 40 night.txt 2>/dev/null || echo "It did not get to the tests."; echo '```'; } > body.md
+          open=$(gh issue list -R "$GITHUB_REPOSITORY" --state open --label P0 --limit 100 --json number,title --jq "[.[] | select(.title == \"$title\")][0].number // empty")
+          if [ -n "$open" ]; then gh issue comment "$open" -R "$GITHUB_REPOSITORY" --body-file body.md
+          else gh issue create -R "$GITHUB_REPOSITORY" --title "$title" --label P0,bug,T0,area:tooling --body-file body.md; fi

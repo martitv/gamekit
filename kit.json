@@ -1,0 +1,10 @@
+{
+  "_about": "What the tools must know about this game. Each field: docs/workflow.md, 'Settings of the game'. Its name is config/name in game/project.godot, nowhere else.",
+  "real_level": {"name": "the real level", "holds": []},
+  "shown": ["game/assets/", "game/data/audio/", "game/data/vfx/", "game/data/animation/", "game/default_bus_layout.tres", "game/scenes/"],
+  "sound": ["game/assets/audio/", "game/data/audio/", "game/default_bus_layout.tres"],
+  "tables": ["game/data/vfx", "game/data/audio"],
+  "events": "game/scripts/core/game_events.gd",
+  "lossless": [],
+  "rough": {}
+}

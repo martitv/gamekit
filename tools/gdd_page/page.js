@@ -21,12 +21,18 @@ if(location.protocol.indexOf('http')===0){var ver=null;new EventSource('/api/liv
 if(ver!==null&&e.data!==ver){sessionStorage.setItem('gddScroll',scrollY);location.reload();return}ver=e.data};
 var sy=sessionStorage.getItem('gddScroll');if(sy!==null){sessionStorage.removeItem('gddScroll');setTimeout(function(){scrollTo(0,+sy)},50)}}
 document.addEventListener('click',function(ev){var b=ev.target.closest('button');if(!b)return;
+if(b.classList.contains('play')){var m=b.nextElementSibling,say=function(t,bad){m.className=bad?'vmsg err':'vmsg';m.textContent=t};if(b.disabled)return;b.disabled=true;say('Starting...');
+var watch=function(){fetch('/api/play').then(function(r){return r.json()}).then(function(j){if(j.state==='failed'||j.state==='over'){b.disabled=false;say(j.msg||'Played. Your comments are being read.',!j.ok);return}
+if(j.state==='playing')say('Playing. F11 writes, F12 talks, H shows the keys.');setTimeout(watch,2000)}).catch(function(){b.disabled=false;say('The page lost its server.',true)})};
+fetch('/api/play',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({run:b.dataset.run})}).then(function(r){return r.json()}).then(function(j){say(j.msg,!j.ok);
+if(j.ok)setTimeout(watch,2000);else b.disabled=false}).catch(function(e){b.disabled=false;say('not sent: '+e,true)});return}
 if(b.classList.contains('copy')){var t=b.textContent;navigator.clipboard.writeText(t.replace(/^gk /,'uv run tools/gk.py ')).then(function(){b.textContent='Copied';setTimeout(function(){b.textContent=t},1200)});return}
 if(b.dataset.to){document.getElementById(b.dataset.to).scrollIntoView({behavior:'smooth'});return}
-if(b.classList.contains('all')){var t=b.closest('h2').nextElementSibling.querySelectorAll('.topic'),open=b.textContent==='Open all';t.forEach(function(d){d.open=open});b.textContent=open?'Close all':'Open all';return}
-var v=b.closest('.vote');if(!v)return;var msg=v.querySelector('.vmsg');
-msg.className='vmsg';msg.textContent='saving...';fetch('/api/vote',{method:'POST',headers:{'Content-Type':'application/json'},
-body:JSON.stringify({ledger:v.dataset.ledger,id:v.dataset.id,state:b.dataset.s,reason:v.querySelector('input').value})})
-.then(function(r){return r.json()}).then(function(j){if(!j.ok){msg.className='vmsg err';msg.textContent=j.msg;return}
-v.querySelectorAll('button').forEach(function(x){x.classList.toggle('on',x===b)});msg.textContent='saved: '+b.textContent})
-.catch(function(e){msg.className='vmsg err';msg.textContent='not saved: '+e})});
+if(b.classList.contains('all')){var t=b.closest('h2').nextElementSibling.querySelectorAll('.topic'),open=b.textContent==='Open all';t.forEach(function(d){d.open=open});b.textContent=open?'Close all':'Open all';return}});
+/* models one can turn (gdd_show.py): loaded when their page is looked at */
+if(document.querySelector('.stage')&&location.protocol.indexOf('http')===0){var look=new IntersectionObserver(function(es){es.forEach(function(e){if(!e.isIntersecting)return;look.unobserve(e.target);
+import('/.site/stage.js').then(function(m){return m.open(e.target)}).catch(function(x){e.target.querySelector('.stage-ui').textContent='The model did not load: '+x})})});
+document.querySelectorAll('.stage').forEach(function(s){look.observe(s)})}
+var says=new Audio(),saying=null;says.volume=0.25;says.onended=function(){if(saying)saying.classList.remove('on')};
+document.addEventListener('click',function(e){var b=e.target.closest('button.say');if(!b)return;var same=saying===b&&!says.paused;says.pause();if(saying)saying.classList.remove('on');
+if(same)return;saying=b;says.src=b.dataset.src;b.classList.add('on');says.play()});

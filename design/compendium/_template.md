@@ -1,7 +1,7 @@
 ---
-title: Rat
+title: Name of the thing
 group: Enemies
-section: enemies-and-bosses
+section: slug-of-its-section
 order: 1
 target:
 ---
